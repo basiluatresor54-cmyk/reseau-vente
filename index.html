@@ -6188,7 +6188,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '8f20a08998';
+const APP_BUILD = 'fafd166093';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -11910,6 +11910,145 @@ body.authon #wm{display:none}
         toast(v === 'off' ? 'Fond sans nom' : v === 'shop' ? 'Le nom de votre boutique est dans le fond' : 'BASILUA TECH est dans le fond'); };
     }
   }catch(e){ console.error(e); }
+})();
+
+/* ---------- Remises négociées (ajout) ----------
+   - Fiche produit : « Prix minimum (discussion) », fixé par le propriétaire ou le gérant.
+   - Vente : le prix affiché est gardé ; si le client a discuté, la remise est visible tout de suite.
+   - Propriétaire et gérant : prix libre. Vendeur : peut descendre jusqu'au prix minimum, jamais plus bas, jamais plus haut.
+   - Chaque vente garde le prix affiché (lp) : remise visible dans la vente, sur le reçu, dans la liste des ventes et dans le rapport.
+   - Le propriétaire reçoit une alerte quand quelqu'un d'autre fait une remise. */
+(function(){
+  const FREE = () => ['proprietaire', 'gerant'].includes(ONLINE.role);
+  const me = () => { const u = (ONLINE.user && ONLINE.user.user_metadata) || {}; return String(u.full_name || u.name || '').trim() || ({proprietaire:'Propriétaire', gerant:'Gérant', vendeur:'Vendeur'}[ONLINE.role] || 'Équipe'); };
+  const R4 = v => Math.round(num(v) * 10000) / 10000;
+  const remOf = m => (m && m.type === 'vente' && num(m.lp) - num(m.price) > 1e-6) ? R4((num(m.lp) - num(m.price)) * num(m.qty)) : 0;
+  window.remiseOf = remOf;
+  document.head.insertAdjacentHTML('beforeend', `<style>
+#rmLine{margin:-4px 0 12px;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.45;background:rgba(216,243,74,.14);border:1px solid rgba(216,243,74,.45)}
+#rmLine.bad{background:rgba(229,72,77,.12);border-color:rgba(229,72,77,.55)}
+#rmLine b{font-weight:800}
+.rmTag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(216,243,74,.22);color:inherit;white-space:nowrap}
+</style>`);
+
+  // 1) Le prix affiché = la dernière valeur mise par l'application (pas celle tapée à la main)
+  const NS = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function hook(inp){ if(!inp || inp.__lp) return; inp.__lp = true; inp.dataset.lp = NS.get.call(inp);
+    Object.defineProperty(inp, 'value', {configurable:true, get(){ return NS.get.call(this); }, set(v){ NS.set.call(this, v); this.dataset.lp = NS.get.call(this); const f = this.form; if(f) queueMicrotask(() => paint(f)); }}); }
+  const isSaleForm = f => f && (f.id === 'qf' || (f.id === 'mf' && f.elements.ddate && f.elements.price && f.elements.client));
+  const minFor = (p, lp) => (p && num(p.min) > 0 && num(p.sell) > 0) ? R4(lp * num(p.min) / num(p.sell)) : null;
+  function check(f){ // renvoie un message si le prix n'est pas permis pour cette personne
+    const E = f.elements, p = prod(E.pid.value); if(!p || FREE()) return '';
+    const lp = num(E.price.dataset.lp), pr = num(E.price.value);
+    if(E.price.dataset.lp !== '' && Math.abs(pr - lp) > 1e-6){
+      if(pr > lp) return `Vous ne pouvez pas vendre plus cher que le prix affiché (${amt(lp, p.cur)}).`;
+      const mn = minFor(p, lp);
+      if(mn == null) return `Pas de remise possible sur ce produit : le propriétaire n'a pas mis de prix minimum. Prix : ${amt(lp, p.cur)}.`;
+      if(pr < mn - 1e-6) return `Prix trop bas : le minimum pour ce produit est ${amt(mn, p.cur)}.`;
+    }
+    for(const inp of f.querySelectorAll('input[data-xk="price"]')){
+      const i = inp.dataset.xi, sel = f.querySelector(`select[data-xk="pid"][data-xi="${i}"]`), P = sel && prod(sel.value); if(!P) continue;
+      const v = num(inp.value), l = num(P.sell);
+      if(v > l + 1e-6) return `${P.name} : pas plus cher que ${amt(l, P.cur)}.`;
+      if(v < l - 1e-6){ const mn = minFor(P, l); if(mn == null) return `${P.name} : pas de remise possible (pas de prix minimum).`; if(v < mn - 1e-6) return `${P.name} : le minimum est ${amt(mn, P.cur)}.`; }
+    }
+    return '';
+  }
+  function paint(f){
+    if(!isSaleForm(f)) return; const E = f.elements, p = prod(E.pid.value);
+    let box = f.querySelector('#rmLine');
+    const tot = f.querySelector('#qtot') || f.querySelector('#tot');
+    if(!p || E.price.dataset.lp === '' || !tot){ if(box) box.remove(); return; }
+    const lp = num(E.price.dataset.lp), pr = num(E.price.value), q = Math.max(0, num(E.qty && E.qty.value) || 1), mn = minFor(p, lp);
+    const err = check(f), diff = R4(lp - pr);
+    let h = '';
+    if(diff > 1e-6) h = `Remise : <b>${amt(R4(diff * q), p.cur)}</b> · prix affiché ${amt(lp, p.cur)}, vendu ${amt(pr, p.cur)}${q > 1 ? ' (× ' + q + ')' : ''}`;
+    else if(diff < -1e-6) h = `Prix plus haut que le prix affiché (${amt(lp, p.cur)}).`;
+    if(!FREE() && !h) h = mn != null ? `Si le client discute : vous pouvez descendre jusqu'à <b>${amt(mn, p.cur)}</b>.` : '';
+    if(FREE() && diff > 1e-6 && num(p.buy) > 0 && pr < R4(lp * num(p.buy) / Math.max(num(p.sell), 1e-9)) - 1e-6) h += '<br><b>Attention : en dessous du prix d\'achat (vente à perte).</b>';
+    if(err) h = err;
+    if(!h){ if(box) box.remove(); return; }
+    if(!box){ box = document.createElement('div'); box.id = 'rmLine'; tot.insertAdjacentElement('afterend', box); }
+    box.className = err ? 'bad' : ''; box.innerHTML = h;
+  }
+  const SH = sheet;
+  sheet = function(){ const r = SH.apply(this, arguments); try{ ['#qf', '#mf'].forEach(s => { const f = document.querySelector(s); if(isSaleForm(f)){ hook(f.elements.price); paint(f); } }); pfInject(); }catch(e){ console.error(e); } return r; };
+  document.addEventListener('input', e => { const f = e.target && e.target.form; if(isSaleForm(f)) paint(f); }, true);
+  document.addEventListener('change', e => { const f = e.target && e.target.form; if(isSaleForm(f)) setTimeout(() => paint(f)); }, true);
+
+  // 2) À l'enregistrement : refuser un prix non permis, puis noter le prix affiché sur la vente
+  let pendUntil = 0;
+  document.addEventListener('submit', e => {
+    const f = e.target; if(!isSaleForm(f)) return;
+    const err = check(f);
+    if(err){ e.preventDefault(); e.stopImmediatePropagation(); toast(err); paint(f); return; }
+    pendUntil = Date.now() + 4000;
+  }, true);
+  function listPer(m, p){ // prix affiché par pièce au moment de la vente
+    if(m.pk && num(m.pq) > 0){ const k = (p.packs || []).find(x => x.n === m.pk); if(k && num(k.sell) > 0) return Math.round(num(k.sell) / num(m.pq) * 1e8) / 1e8; }
+    return R4(num(p.sell));
+  }
+  function annotate(){
+    if(Date.now() > pendUntil) return;
+    const now = Date.now(), news = [];
+    S.moves.forEach(m => { if(m.type !== 'vente' || m.lp != null || !(num(m.ts) > now - 20000)) return; const p = prod(m.pid); if(!p || p.cur !== m.cur) return;
+      m.lp = listPer(m, p); if(!m.pk && num(p.old) > num(p.sell)) m.lpOld = R4(num(p.old));
+      if(remOf(m) > 0){ m.rmBy = me(); m.rmRole = ONLINE.role; news.push(m); } });
+    if(news.length && ONLINE.role !== 'proprietaire'){
+      const t = news.map(m => `${pname(m.pid)} × ${m.qty} : ${amt(m.price, m.cur)} au lieu de ${amt(m.lp, m.cur)} (−${amt(remOf(m), m.cur)})`).join('\n');
+      try{ notifyShop('owners', `Remise accordée par ${me()}`, t, {tag:'rem-' + news[0].id}); }catch(_){}
+    }
+  }
+  const SV = save;
+  save = function(){ try{ annotate(); }catch(e){ console.error(e); } return SV.apply(this, arguments); };
+
+  // 3) Fiche produit : prix minimum
+  let pfId = null;
+  const PF = productForm;
+  productForm = function(id){ pfId = id || null; return PF.apply(this, arguments); };
+  function pfInject(){
+    const f = document.getElementById('pf'); if(!f || f.querySelector('[name=pmin]') || !FREE()) return;
+    const old = f.querySelector('[name=old]'), row = old && old.closest('.row2'); if(!row) return;
+    const p = pfId ? prod(pfId) : null;
+    row.insertAdjacentHTML('afterend', field('Prix minimum (si le client discute)', `<input name="pmin" type="number" step="any" min="0" value="${p && num(p.min) ? p.min : ''}" placeholder="Optionnel">`,
+      'Vos vendeurs pourront baisser le prix jusqu\'à ce montant, pas plus bas. Vide = pas de remise pour eux.'));
+  }
+  document.addEventListener('submit', e => {
+    const f = e.target; if(!f || f.id !== 'pf') return; const inp = f.querySelector('[name=pmin]'); if(!inp) return;
+    const mn = num(inp.value), before = new Set(S.products.map(x => x.id)), id0 = pfId;
+    setTimeout(() => { const ids = S.products.filter(x => (id0 && x.id === id0) || !before.has(x.id)).map(x => x.id); if(!ids.length) return;
+      let ch = false; ids.forEach(i => { const x = prod(i); if(!x) return; if(mn > 0 && mn < num(x.sell)){ if(x.min !== mn){ x.min = mn; ch = true; } } else if(x.min != null){ delete x.min; ch = true; } });
+      if(ch){ save(); try{ syncNow(); }catch(_){} } }, 0);
+  }, true);
+
+  // 4) La remise visible : fiche de la vente, reçu, liste des ventes, rapport
+  const SS = saleSheet;
+  saleSheet = function(id){ const r = SS.apply(this, arguments); try{ const m = S.moves.find(x => x.id === id), rm = remOf(m); const b = document.getElementById('shb');
+      if(m && b && (rm > 0 || num(m.lpOld) > num(m.lp))){ const c = b.querySelector('.card');
+        const h = `<div class="card" id="rmCard" style="margin-bottom:12px">${num(m.lpOld) > num(m.lp) ? `<div class="dl"><span>Prix normal</span><span class="num" style="text-decoration:line-through;opacity:.7">${amt(m.lpOld, m.cur)}</span></div><div class="dl"><span>Prix promo</span><span class="num">${amt(m.lp, m.cur)}</span></div>` : `<div class="dl"><span>Prix affiché</span><span class="num">${amt(m.lp, m.cur)}</span></div>`}
+          <div class="dl"><span>Vendu à</span><span class="num">${amt(m.price, m.cur)}${m.qty > 1 ? ' × ' + m.qty : ''}</span></div>${rm > 0 ? `<div class="dl strong"><span>Remise négociée</span><span class="num">−${amt(rm, m.cur)}</span></div><p class="note" style="margin-top:4px">Accordée par ${esc(m.rmBy || '—')}. Le bénéfice est calculé avec le vrai prix payé.</p>` : ''}</div>`;
+        if(c) c.insertAdjacentHTML('afterend', h); } }catch(e){ console.error(e); } return r; };
+  const RC = receiptClient;
+  receiptClient = function(m){ let t = RC.apply(this, arguments); try{ const L = (typeof orderLines === 'function' ? orderLines(m) : [m]) || [m]; const by = {};
+      L.forEach(x => { const v = remOf(x); if(v > 0) by[x.cur] = (by[x.cur] || 0) + v; });
+      const k = Object.keys(by); if(k.length){ const line = `🏷️ Remise accordée : −${k.map(c => amt(by[c], c)).join(' + ')}`; const i = t.indexOf('\n*Total'); t = i >= 0 ? t.slice(0, i) + '\n' + line + t.slice(i) : t + '\n' + line; } }catch(e){ console.error(e); } return t; };
+  const RD = render;
+  render = function(){ const r = RD.apply(this, arguments); try{ document.querySelectorAll('#main [data-a^="sale:"]').forEach(el => { if(el.querySelector('.rmTag')) return; const m = S.moves.find(x => x.id === el.dataset.a.slice(5)), v = remOf(m); if(!v) return;
+      const t = el.querySelector('.t') || el; t.insertAdjacentHTML('beforeend', `<span class="rmTag">Remise −${esc(amt(v, m.cur))}</span>`); }); }catch(_){} return r; };
+  const VR = vRapport;
+  vRapport = function(){ let h = VR.apply(this, arguments); try{
+      const [a, b] = weekRange(rapWeek), L = S.moves.filter(m => m.type === 'vente' && m.status === 'livre' && mday(m) >= a && mday(m) <= b);
+      let tot = 0, n = 0, promo = 0; const per = {};
+      L.forEach(m => { const v = remOf(m); if(v > 0){ const u = toUSD(v, m.cur, m.rate); tot += u; n++; const k = m.rmBy || '—'; per[k] = per[k] || {n:0, u:0}; per[k].n++; per[k].u += u; }
+        if(num(m.lpOld) > num(m.lp)) promo += toUSD((num(m.lpOld) - num(m.lp)) * num(m.qty), m.cur, m.rate); });
+      if(n || promo > 0){
+        const card = `<div class="sec"><h2>Remises et promotions</h2></div><div class="card" id="rmRep" style="margin-bottom:12px">
+          <div class="dl strong"><span>Remises négociées (${n} vente${n > 1 ? 's' : ''})</span><span class="num">−${money(tot)}</span></div>
+          ${promo > 0 ? `<div class="dl"><span>Prix promo (par rapport au prix normal)</span><span class="num">−${money(promo)}</span></div>` : ''}
+          ${n ? `<table class="tb" style="margin-top:8px"><tr><th>Par qui</th><th class="rt">Ventes</th><th class="rt">Remises</th></tr>${Object.entries(per).sort((x, y) => y[1].u - x[1].u).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="rt num">${v.n}</td><td class="rt num">−${money(v.u)}</td></tr>`).join('')}</table>` : ''}
+          <p class="note" style="margin-top:6px">Ces montants sont déjà enlevés de votre chiffre d'affaires : le bénéfice est calculé avec les vrais prix payés.</p></div>`;
+        const i = h.indexOf('<div class="sec"><h2>Livreurs</h2></div>'); h = i >= 0 ? h.slice(0, i) + card + h.slice(i) : h + card;
+      } }catch(e){ console.error(e); } return h; };
 })();
 
 </script>
