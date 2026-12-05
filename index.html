@@ -6188,7 +6188,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'fafd166093';
+const APP_BUILD = '58946b118e';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -12049,6 +12049,31 @@ body.authon #wm{display:none}
           <p class="note" style="margin-top:6px">Ces montants sont déjà enlevés de votre chiffre d'affaires : le bénéfice est calculé avec les vrais prix payés.</p></div>`;
         const i = h.indexOf('<div class="sec"><h2>Livreurs</h2></div>'); h = i >= 0 ? h.slice(0, i) + card + h.slice(i) : h + card;
       } }catch(e){ console.error(e); } return h; };
+})();
+
+/* ---------- Équipe : sur un petit écran, les boutons d'un membre passent à la ligne (ajout)
+   Avant : « Tâches », « Passer Vendeur », « Mot de passe » poussaient « Retirer » hors de l'écran et cachaient le nom. */
+(function(){
+  document.head.insertAdjacentHTML('beforeend', `<style>
+.it.itWrap{flex-wrap:wrap;row-gap:8px}
+.it.itWrap > .m{flex:1 1 calc(100% - 64px);min-width:0}
+.it.itWrap > .m .t{white-space:normal;overflow:visible}
+.it.itWrap > .itBtns{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.it.itWrap > .itBtns .btn{margin:0 !important;white-space:nowrap}
+</style>`);
+  function wrap(){
+    document.querySelectorAll('#main .it').forEach(it => {
+      if(it.classList.contains('itWrap')) return;
+      const bs = [...it.children].filter(c => c.matches('button, a.btn'));
+      if(bs.length < 2 || !it.querySelector('[data-a^="rmmember:"], [data-a^="permsm:"], [data-a^="mpw:"]')) return;
+      const box = document.createElement('div'); box.className = 'itBtns'; bs.forEach(b => box.appendChild(b));
+      it.appendChild(box); it.classList.add('itWrap');
+    });
+  }
+  const R = render;
+  render = function(){ const r = R.apply(this, arguments); try{ wrap(); setTimeout(wrap, 50); }catch(_){} return r; };
+  let q = 0; const M = document.getElementById('main') || document.body;
+  new MutationObserver(() => { if(q) return; q = requestAnimationFrame(() => { q = 0; if(document.querySelector('#main [data-a^="rmmember:"]')) wrap(); }); }).observe(M, {childList:true, subtree:true});
 })();
 
 </script>
