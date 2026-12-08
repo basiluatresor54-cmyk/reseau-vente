@@ -6188,7 +6188,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '58946b118e';
+const APP_BUILD = '8b788b4338';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -6627,7 +6627,7 @@ function roleInfoHTML(r, compact){
     <div><b>👀 Ce qu'il voit :</b> ${esc(x.sees)}</div>
     <div style="margin-top:6px"><b>✅ Ce qu'il peut faire :</b><ul style="margin:2px 0 0;padding-left:18px">${li(x.does)}</ul></div>
     ${x.not.length ? `<div style="margin-top:6px"><b>⛔ Ce qu'il ne peut pas faire :</b><ul style="margin:2px 0 0;padding-left:18px">${li(x.not)}</ul></div>` : ''}
-    ${r === 'livreur' ? `<div class="note" style="margin-top:6px">Avant d'inviter un livreur, créez sa fiche dans <b>Livreurs</b> (nom, ville, commission). <a href="guide-livreur.html" target="_blank" rel="noopener">📘 Guide du livreur</a></div>` : ''}
+    ${r === 'livreur' ? `<div class="note" style="margin-top:6px">Nouvelle personne ? Choisissez <b>« + Nouveau livreur »</b> dans la liste : sa fiche est créée automatiquement, vide. Chaque livreur a sa propre fiche. <a href="guide-livreur.html" target="_blank" rel="noopener">📘 Guide du livreur</a></div>` : ''}
   </div>`;
 }
 // Formule et limites de l'équipe (Simple : 2 gérants, 3 vendeurs ; livreurs illimités)
@@ -6656,11 +6656,17 @@ function inviteMsg(i){
   const role = i.role === 'livreur' ? 'livreur' : i.role === 'vendeur' ? 'vendeur (vendeuse)' : 'gérant(e)';
   return `Bonjour ${i.display_name || ''} 👋\n\nVous êtes invité(e) comme *${role}* de *${S.settings.shop}* sur l'application BASILUA TECH · Réseau & Vente.\n\n1️⃣ Ouvrez ce lien : ${APP_LINK}?rejoindre=${i.phone}\n2️⃣ Votre numéro est déjà rempli (+${i.phone}) : choisissez juste un *mot de passe* et touchez « Créer mon compte »\n3️⃣ C'est tout ✅ (déjà un compte ? touchez « Se connecter »)\n\n${i.role === 'livreur' ? 'Vous verrez vos livraisons, votre stock et votre commission de la semaine.\n\n📘 Guide du livreur (à lire avant de commencer) : ' + new URL('guide-livreur.html', APP_LINK).href : 'Vous aurez accès aux ventes, au stock et aux livreurs de la boutique.\n\n📘 Guide : ' + new URL('guide.html', APP_LINK).href}`;
 }
+// Une fiche livreur ne doit servir qu'à une seule personne (compte ou invitation). phone : numéro qu'on invite (lui-même = autorisé)
+function invFicheUser(lid, phone){
+  if(!lid) return null;
+  const all = (TEAM.members || []).filter(m => m.role === 'livreur').concat((TEAM.invites || []).filter(i => i.role === 'livreur'));
+  return all.find(m => m.livreur_id === lid && (!phone || String(m.phone || '') !== String(phone))) || null;
+}
 function inviteSheet(pre = {}){
   const cc = String(S.settings.cc || '243');
   sheet('Inviter une personne', `<form id="invf">
     ${field('Rôle', `<select name="role"><option value="livreur" ${pre.role !== 'gerant' && pre.role !== 'vendeur' ? 'selected' : ''}>Livreur</option><option value="vendeur" ${pre.role === 'vendeur' ? 'selected' : ''}>Vendeur</option><option value="gerant" ${pre.role === 'gerant' ? 'selected' : ''}>Gérant</option></select>`)}
-    <div id="invRole"></div><div id="invPerms"></div><div id="invLiv">${field('Fiche du livreur *', `<select name="liv"><option value="">Choisir…</option>${S.livreurs.slice().sort(byName).map(l => `<option value="${l.id}" ${l.id === pre.liv ? 'selected' : ''}>${esc(l.name)} (${esc(l.city || '')})</option>`).join('')}</select>`, S.livreurs.length ? 'Ses livraisons et sa commission viennent de cette fiche' : 'Ajoutez d\'abord le livreur dans l\'onglet Livreurs')}</div>
+    <div id="invRole"></div><div id="invPerms"></div><div id="invLiv">${field('Fiche du livreur *', `<select name="liv"><option value="">Choisir…</option><option value="__new">+ Nouveau livreur (créer sa fiche)</option>${S.livreurs.slice().sort(byName).map(l => { const u = invFicheUser(l.id); return `<option value="${l.id}" ${l.id === pre.liv ? 'selected' : ''}>${esc(l.name)} (${esc(l.city || '')})${u ? ' — déjà utilisée par ' + esc(u.display_name || telPretty(u.phone)) : ''}</option>`; }).join('')}</select>`, 'Nouvelle personne ? Choisissez « Nouveau livreur » : sa fiche sera vide. Ses livraisons et sa commission viennent de cette fiche.')}<div id="invNewLiv" hidden>${field('Ville du livreur *', `<input name="lcity" list="invCities" placeholder="Ex : Kolwezi"><datalist id="invCities">${[...new Set(S.livreurs.map(l => l.city).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div><p class="note" id="invUsed" style="margin:-4px 0 12px;color:var(--bad)" hidden></p></div>
     ${field('Nom', `<input name="name" value="${esc(pre.name || '')}" placeholder="Ex : Marla">`)}
     <div class="row3" style="grid-template-columns:1.1fr 2fr">${field('Pays', `<select name="cc">${ccOptions(cc)}</select>`)}${field('Téléphone (son compte) *', `<input name="phone" type="tel" required value="${esc(pre.phone || '')}" placeholder="0812345678">`)}</div>
     <p class="note" style="margin:-4px 0 12px">La personne devra créer son compte avec ce numéro exact.</p>
@@ -6669,16 +6675,30 @@ function inviteSheet(pre = {}){
   const f = $('#invf'), E = f.elements;
   const sw = () => { $('#invLiv').hidden = E.role.value !== 'livreur'; $('#invRole').innerHTML = roleInfoHTML(E.role.value, true); $('#invPerms').innerHTML = ['gerant','vendeur'].includes(E.role.value) ? `<div class="card" style="margin-bottom:12px"><b>Tâches de cette personne</b><p class="note" style="margin:2px 0 8px">Cochez ce qu'elle a le droit de faire. Vous pourrez changer plus tard.</p>${permBoxes(E.role.value, null)}</div>` : ''; };
   E.role.onchange = sw; sw();
-  E.liv.onchange = () => { const l = liv(E.liv.value); if(l){ if(!E.name.value) E.name.value = l.name; if(!E.phone.value && l.phone) E.phone.value = l.phone; } };
+  E.liv.onchange = () => { const l = liv(E.liv.value); if(E.liv.value === '__new' && S.livreurs.some(x => x.name === E.name.value.trim())) E.name.value = ''; if(l){ if(!E.name.value) E.name.value = l.name; if(!E.phone.value && l.phone) E.phone.value = l.phone; } invLivUi(); };
+  const invLivUi = () => { const isNew = E.liv.value === '__new', u = !isNew && E.liv.value ? invFicheUser(E.liv.value) : null; $('#invNewLiv').hidden = !isNew; const w = $('#invUsed'); w.hidden = !u; w.textContent = u ? `Attention : cette fiche est déjà celle de ${u.display_name || telPretty(u.phone)}. Pour une nouvelle personne, choisissez « + Nouveau livreur ».` : ''; };
+  invLivUi(); if(TEAM.members === null && !TEAM.loading) loadTeam().then(() => { const v = E.liv.value; const o = $('#invf') && $('#invf').elements.liv; if(o){ [...o.options].forEach(op => { const l = liv(op.value), u = l && invFicheUser(l.id); if(l) op.textContent = `${l.name} (${l.city || ''})${u ? ' — déjà utilisée par ' + (u.display_name || telPretty(u.phone)) : ''}`; }); o.value = v; invLivUi(); } });
   f.onsubmit = async e => {
     e.preventDefault();
     const d = telDigits(E.cc.value, E.phone.value);
     { const te = telCheck(E.cc.value, d); if(te){ $('#invMsg').textContent = te; return; } }
     if(E.role.value === 'livreur' && !E.liv.value){ $('#invMsg').textContent = 'Choisissez la fiche du livreur.'; return; }
-    const {error} = await sb.rpc('create_invite', {p_shop:ONLINE.shop.id, p_phone:d, p_role:E.role.value, p_livreur_id:E.role.value === 'livreur' ? E.liv.value : null, p_name:E.name.value.trim() || null});
+    let newLiv = null;
+    if(E.role.value === 'livreur'){
+      if(TEAM.members === null) await loadTeam();
+      if(E.liv.value === '__new'){
+        const nm = E.name.value.trim(), ct = E.lcity.value.trim();
+        if(!nm){ $('#invMsg').textContent = 'Écrivez le nom du nouveau livreur.'; return; }
+        if(!ct){ $('#invMsg').textContent = 'Écrivez la ville du nouveau livreur.'; return; }
+        newLiv = {id:uid(), name:nm, phone:telPretty(d), city:ct, pay:'produit', pct:0, salary:0, photo:''};
+      } else { const u = invFicheUser(E.liv.value, d); if(u){ $('#invMsg').textContent = `Cette fiche est déjà celle de ${u.display_name || telPretty(u.phone)}. Pour une nouvelle personne, choisissez « + Nouveau livreur » dans la liste.`; return; } }
+    }
+    const livId = newLiv ? newLiv.id : E.liv.value;
+    const {error} = await sb.rpc('create_invite', {p_shop:ONLINE.shop.id, p_phone:d, p_role:E.role.value, p_livreur_id:E.role.value === 'livreur' ? livId : null, p_name:E.name.value.trim() || null});
     if(error){ $('#invMsg').textContent = rpcErr(error); return; }
+    if(newLiv){ S.livreurs.push(newLiv); save(); }
     if(['gerant','vendeur'].includes(E.role.value)){ const pp = permRead(f, E.role.value); if(pp){ const r2 = await sb.rpc('set_invite_perms', {p_shop:ONLINE.shop.id, p_phone:d, p_perms:pp}); if(r2.error) toast(rpcErr(r2.error)); } }
-    const inv = {phone:d, role:E.role.value, livreur_id:E.liv.value, display_name:E.name.value.trim()};
+    const inv = {phone:d, role:E.role.value, livreur_id:livId, display_name:E.name.value.trim()};
     sheet('Invitation créée ✅', `<p class="note" style="margin-bottom:12px">Envoyez maintenant le lien à la personne. Elle rejoindra automatiquement votre boutique en créant son compte avec le numéro <b>${esc(telPretty(d))}</b>.</p>
       <a class="btn wa block" href="${waLink('+' + d, inviteMsg(inv))}" target="_blank" rel="noopener">${ico('wa')} Envoyer l'invitation par WhatsApp</a>
       <pre class="msg" style="margin-top:10px">${esc(inviteMsg(inv))}</pre>`);
