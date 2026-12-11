@@ -1474,7 +1474,7 @@ function receiptLivreur(m){
   const tot = {}; items.forEach(it => tot[it.cur] = (tot[it.cur] || 0) + it.qty*it.price);
   const com = items.reduce((t, it) => t + it.qty*num(it.commU), 0);
   const prodTxt = items.length > 1 ? '📦 Produits :\n' + items.map(it => `• ${pname(it.pid)} × ${mvQty(it)} — ${amt(it.qty*it.price, it.cur)}`).join('\n') : `📦 Produit : ${pname(m.pid)} × ${m.qty}`;
-  return `*BON DE LIVRAISON — ${st.shop}* 🛵\n\n📅 ${whenTxt(m)}\n👤 Client : ${m.client || '-'}\n📞 Téléphone : ${m.phone || '-'}\n📍 Adresse : ${m.addr || '-'}\n\n${prodTxt}${(() => { const sh = shipOf(m); return sh ? `\n\n🚚 *À EXPÉDIER vers ${shipLine(sh)}*\nFrais d'expédition : ${amt(num(sh.fee), sh.cur)} (payés par le client)` : ''; })()}\n${items.every(it => it.pre) ? '*✅ Déjà payé par le client — rien à encaisser*' : items.some(it => it.credit) ? (() => { const c = creditInfo(m), a = num(c.M.acompte); return (a > 0 ? `*💵 Montant à encaisser (acompte) : ${amt(a, c.cur)}*` : '*💳 Vente à crédit — rien à encaisser*') + `\n💳 Le reste (${amt(c.total - a, c.cur)}) sera payé plus tard au vendeur`; })() : `*💵 Montant à encaisser : ${Object.entries(tot).map(([cu, v]) => amt(v, cu)).join(' + ')}*`}${fee && !shipOf(m) ? '\n🛵 Frais de livraison (pour vous) : ' + fee : ''}${m.note ? '\n📝 Note : ' + m.note : ''}\n\n${shipOf(m) ? "Merci de déposer le colis à l'agence, puis d'envoyer la photo du bordereau et de marquer « Livré » 🙏" : '⏰ Merci de respecter le rendez-vous de livraison avec le client 🙏'}`;
+  return `*BON DE LIVRAISON — ${st.shop}* 🛵\n\n📅 ${whenTxt(m)}\n👤 Client : ${m.client || '-'}\n📞 Téléphone : ${m.phone || '-'}\n📍 Adresse : ${m.addr || '-'}\n\n${prodTxt}${(() => { const sh = shipOf(m); return sh ? `\n\n🚚 *À EXPÉDIER vers ${shipLine(sh)}*\nFrais d'expédition : ${amt(num(sh.fee), sh.cur)} (payés par le client)` : ''; })()}\n${items.every(it => it.pre) ? '*✅ Déjà payé par le client — rien à encaisser*' : items.some(it => it.credit) ? (() => { const c = creditInfo(m), a = num(c.M.acompte); return (a > 0 ? `*💵 Montant à encaisser (acompte) : ${amt(a, c.cur)}*` : '*💳 Vente à crédit — rien à encaisser*') + `\n💳 Le reste (${amt(c.total - a, c.cur)}) sera payé plus tard au vendeur`; })() : `*💵 Montant à encaisser : ${Object.entries(tot).map(([cu, v]) => amt(v, cu)).join(' + ')}*`}${fee && !shipOf(m) ? (items.every(it => it.pre) ? '\n🛵 Frais de livraison à demander au client (pour vous) : ' : '\n🛵 Frais de livraison (pour vous) : ') + fee : ''}${m.note ? '\n📝 Note : ' + m.note : ''}\n\n${shipOf(m) ? "Merci de déposer le colis à l'agence, puis d'envoyer la photo du bordereau et de marquer « Livré » 🙏" : '⏰ Merci de respecter le rendez-vous de livraison avec le client 🙏'}`;
 }
 
 /* ---------- Reçu en image (logo, couleurs, détail) ---------- */
@@ -2728,6 +2728,7 @@ function moveForm(type, opt = {}){
       ${field('Payé en', `<select name="pay">${PAYS.map(x => `<option value="${x}" ${(m?.pay||'')===x?'selected':''}>${x || '— (non précisé)'}</option>`).join('')}</select>`, 'Pour une vente directe : cash, Mobile Money…')}
       ${(() => { const cm = m ? creditMainOf(m) : null, on = !!(m && m.credit); return `<label class="f" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" name="credit" ${on ? 'checked' : ''} style="width:auto"> <b>💳 Vente à crédit</b> <span class="note">(le client paiera plus tard)</span></label>
       <div class="row2" id="creditBox" style="${on ? '' : 'display:none'}">${field('Déjà payé (acompte)', `<input name="acompte" type="number" step="any" min="0" value="${on && cm ? (cm.acompte ?? '') : ''}" placeholder="0">`, 'Le livreur encaisse seulement cet acompte')}${field('Date promise de paiement', `<input name="dueDate" type="date" value="${on && cm ? esc(cm.dueDate || '') : ''}">`)}</div>`; })()}
+      <label class="f" id="preBox" style="display:none;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" name="prepaid" ${m && m.pre && !shipOf(m) ? 'checked' : ''} style="width:auto"> <b>Déjà payé par le client</b> <span class="note">(Mobile Money… le livreur n'encaisse rien)</span></label><p class="note" id="preNote" style="margin:-4px 0 10px;display:none"></p>
       <div class="f"><span>Statut</span><div class="seg" id="segS">${Object.entries(STATUS).map(([k,l]) => `<button type="button" data-s="${k}">${l}</button>`).join('')}</div></div>`;
   else h += `<div></div></div>`;
   h += `<div class="row2">${field(type === 'vente' ? 'Date de la commande' : 'Date', `<input name="date" type="date" required value="${m ? m.date : today()}">`)}${field('Note', `<input name="note" value="${esc(m?.note)}" placeholder="${type==='entree'?'Fournisseur…':'Optionnel'}">`)}</div>
@@ -2738,6 +2739,14 @@ function moveForm(type, opt = {}){
   const f = $('#mf'), E = f.elements;
   const U = unitCtl({pid:E.pid, qty:E.qty, price:E.price, cost:E.cost, box:$('#uctl'), pack0:type === 'entree' && !m && !opt.plan && !opt.qty, onChange:() => upd()});
   if(E.credit) E.credit.onchange = () => { $('#creditBox').style.display = E.credit.checked ? '' : 'none'; };
+  if(E.prepaid){
+    const pp = () => { const L = E.loc.value, sh = !!(E.shipOn && E.shipOn.checked); $('#preBox').style.display = L && !sh ? 'flex' : 'none'; if(!L || sh) E.prepaid.checked = false;
+      const n = $('#preNote'); if(E.prepaid.checked){ const ft = typeof feeTxt === 'function' ? feeTxt(L) : ''; n.textContent = ft ? 'Le livreur demande seulement les frais de livraison au client : ' + ft + '.' : 'Le livreur n\'encaisse rien chez le client.'; n.style.display = ''; } else n.style.display = 'none'; };
+    E.prepaid.addEventListener('change', () => { if(E.prepaid.checked){ if(E.credit && E.credit.checked){ E.credit.checked = false; $('#creditBox').style.display = 'none'; } if(E.pay && (!E.pay.value || E.pay.value === 'Cash')) E.pay.value = 'Mobile Money'; } pp(); });
+    if(E.credit) E.credit.addEventListener('change', () => { if(E.credit.checked && E.prepaid.checked){ E.prepaid.checked = false; pp(); } });
+    E.loc.addEventListener('change', pp); if(E.shipOn) E.shipOn.addEventListener('change', pp);
+    pp();
+  }
   if(!m && type === 'vente' && opt.client){ E.client.value = opt.client.name || ''; E.phone.value = opt.client.phone || ''; E.addr.value = opt.client.addr || ''; const d = f.querySelector('details.paste'); if(d) d.open = false; }
   let status = m?.status || (liv0 ? 'attente' : 'livre');
   const paintSeg = () => { if($('#segS')) [...$('#segS').children].forEach(b => b.classList.toggle('on', b.dataset.s === status)); };
@@ -2848,8 +2857,9 @@ function moveForm(type, opt = {}){
       if(rec.status === 'livre'){ if(!m) rec.ldate = rec.ddate; else if(m.status !== 'livre') rec.ldate = today(); else if(m.ddate !== rec.ddate) rec.ldate = rec.ddate; } else delete rec.ldate;
     }
     let shipRec = null, preOn = false;
-    if(type === 'vente' && E.shipOn){
-      if(E.shipOn.checked){ shipRec = {city:E.shipCity.value.trim(), co:E.shipCo.value.trim(), fee:num(E.shipFee.value), cur:E.shipCur.value}; preOn = E.pre.checked; addShipCo(shipRec.co); if(!shipRec.city){ toast('Indiquez la ville de destination de l\'expédition'); return; } }
+    if(type === 'vente' && (E.shipOn || E.prepaid)){
+      if(E.shipOn && E.shipOn.checked){ shipRec = {city:E.shipCity.value.trim(), co:E.shipCo.value.trim(), fee:num(E.shipFee.value), cur:E.shipCur.value}; preOn = E.pre.checked; addShipCo(shipRec.co); if(!shipRec.city){ toast('Indiquez la ville de destination de l\'expédition'); return; } }
+      if(!shipRec && E.prepaid && E.prepaid.checked && rec.liv && !(E.credit && E.credit.checked)) preOn = true;
       delete rec.ship; if(preOn){ rec.pre = true; if(!rec.pay) rec.pay = 'Mobile Money'; } else delete rec.pre;
     }
     let next = m ? S.moves.map(x => x.id === m.id ? rec : x) : S.moves.concat([rec]);
@@ -2858,7 +2868,7 @@ function moveForm(type, opt = {}){
       rec.ord = oid; return Object.assign({}, rec, {id:uid(), ord:oid, ts:Date.now() + i + 1, pid:P.id, qty:x.qty, price:x.price, cur:P.cur, rate:rate(), costU:unitCostUSD(P), commU:commUFor(P, liv(rec.liv), toUSD(x.price, P.cur))}); }) : [];
     more.forEach(x => { delete x.ship; delete x.rem; delete x.creditMain; delete x.acompte; delete x.dueDate; delete x.cpays; });
     next = next.concat(more);
-    if(type === 'vente' && E.shipOn){
+    if(type === 'vente' && (E.shipOn || E.prepaid)){
       // une seule ligne de la commande porte l'expédition ; « payé d'avance » vaut pour toute la commande
       const og = rec.ord || (m && m.ord) || null;
       const grp = og ? next.filter(x => x.type === 'vente' && x.ord === og) : [rec];
@@ -6188,7 +6198,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '8b788b4338';
+const APP_BUILD = '0fd2995fb9';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
