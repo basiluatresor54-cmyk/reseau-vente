@@ -6198,7 +6198,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '82b7b80219';
+const APP_BUILD = 'd044efa553';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -12382,7 +12382,12 @@ body.authon #wm{display:none}
   const decorate = () => { try{ const ix = idx(), all = new Map(clientsList().map(c => [c.key, c])); segCtx();
       document.querySelectorAll('#lst [data-a^="client:"]').forEach(b => { if(b.querySelector('.cTags')) return; const c = all.get(b.dataset.a.slice(7)); if(!c) return;
         const tags = segsOf(c).map(t => `<span class="cTag seg">${esc(t)}</span>`).concat(catsOf(c, ix).map(t => `<span class="cTag">${esc(t)}</span>`)).concat(isOut(c.key) ? ['<span class="cTag off">Ne plus écrire</span>'] : []);
-        const m = b.querySelector('.m'); if(m && tags.length) m.insertAdjacentHTML('beforeend', `<div class="cTags">${tags.join('')}</div>`); }); }catch(e){ console.error(e); } };
+        const m = b.querySelector('.m'); if(m && tags.length) m.insertAdjacentHTML('beforeend', `<div class="cTags">${tags.join('')}</div>`);
+        const r = recOf(c, ix), t = b.querySelector('.t'); if(t && r && !t.querySelector('.rDot')) t.insertAdjacentHTML('afterbegin', `<span class="rDot ${r.k}" title="${esc(r.t)}"></span>`);
+        const dd = [...b.querySelectorAll('.d')].find(x => /dernier /.test(x.textContent)); if(dd && c.last && !dd.querySelector('.rDate')) dd.insertAdjacentHTML('beforeend', ` <span class="rDate ${r ? r.k : ''}">· ${esc(dAbs(c.last))}</span>`); }); }catch(e){ console.error(e); } };
+  // Pastille de couleur : depuis quand le client a acheté (selon la durée d'usage de son produit)
+  const recOf = (c, ix) => { if(!c.n || !c.last) return null; const d = daysSince(c.last), y = cycOf(c, ix);
+    return pendOf(c, ix).length || d <= y ? {k:'g', t:'Achat récent'} : d <= Math.max(y + 45, 90) ? {k:'o', t:'À relancer bientôt'} : {k:'r', t:'Acheté depuis longtemps'}; };
   if(typeof refreshList === 'function'){ const rl0 = refreshList; refreshList = function(v){ const o = rl0.apply(this, arguments); if(v === 'clients') decorate(); return o; }; }
 
   // --- Prospects : clients qui n'ont pas encore commandé
@@ -12419,7 +12424,8 @@ body.authon #wm{display:none}
       const ui = catUI + `<div class="card" id="cRange" style="margin-bottom:10px;padding:10px 12px"><b style="font-size:14px">Clients qui ont commandé</b>
         <div class="chips" style="margin:8px 0 6px;flex-wrap:wrap">${[['tout', 'Toutes les dates'], ['jour', "Aujourd'hui"], ['sept', '7 derniers jours'], ['mois', 'Ce mois'], ['mprec', 'Mois dernier']].map(([k, l]) => `<button class="chip ${pk && pk[0] === k ? 'on' : ''}" data-a="crange:${k}">${l}</button>`).join('')}</div>
         <div class="row2"><label class="f" style="margin:0"><span>Du</span><input type="date" id="cFrom" max="${today()}" value="${esc(cFrom)}"></label><label class="f" style="margin:0"><span>Au</span><input type="date" id="cTo" max="${today()}" value="${esc(cTo)}"></label></div>
-        <p class="note" style="margin:6px 0 0"><b>${n}</b> client(s) ${esc(perTxt(cFrom, cTo))}${cCat ? ' · ' + esc(cCat) : ''}</p></div>`;
+        <p class="note" style="margin:6px 0 0"><b>${n}</b> client(s) ${esc(perTxt(cFrom, cTo))}${cCat ? ' · ' + esc(cCat) : ''}</p></div>
+        <div class="note" id="rLegend" style="display:flex;gap:12px;flex-wrap:wrap;margin:-2px 2px 10px"><span><span class="rDot g"></span>Achat récent</span><span><span class="rDot o"></span>À relancer bientôt</span><span><span class="rDot r"></span>Depuis longtemps</span></div>`;
       if(i >= 0 && j > i) h = h.slice(0, i) + ui + h.slice(j); else if(j >= 0) h = h.slice(0, j) + ui + h.slice(j);
       const k = h.indexOf('<button class="btn block" style="margin-top:12px" data-a="clientcsv">');
       const btn = `<button class="btn primary block" style="margin-top:12px" data-a="gmopen">Message groupé à ces ${n} client(s)</button>`;
@@ -12649,7 +12655,9 @@ body.authon #wm{display:none}
 
   const css = document.createElement('style');
   css.textContent = `.gmDay{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:12px 4px 6px}.gmDay:first-child{padding-top:2px}
-    .cTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.cTag{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--field,#f3f4f6);color:var(--muted);border:1px solid var(--line,#e5e7eb)}
+    .cTags{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.cTag{display:inline-block!important;flex:0 0 auto!important;width:auto!important;max-width:100%;white-space:nowrap;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--field,#f3f4f6);color:var(--muted);border:1px solid var(--line,#e5e7eb)}
+    .rDot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;flex:0 0 auto}.rDot.g{background:#16a34a}.rDot.o{background:#f59e0b}.rDot.r{background:#dc2626}
+    .rDate{font-weight:700}.rDate.g{color:#15803d}.rDate.o{color:#b45309}.rDate.r{color:#dc2626}
     .cTag.seg{background:#eef2ff;color:#3730a3;border-color:#c7d2fe}.cTag.off{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
     [data-theme=dark] .cTag.seg{background:#1e1b4b;color:#c7d2fe;border-color:#3730a3}`;
   document.head.appendChild(css);
