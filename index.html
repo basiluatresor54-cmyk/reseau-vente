@@ -6198,7 +6198,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'bb1537bc69';
+const APP_BUILD = 'f3122fc4d2';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -12352,6 +12352,9 @@ body.authon #wm{display:none}
     ['perso', 'Mon message', '']];
   const ST = [['tous', 'Tous'], ['attente', 'Commande en attente'], ['livre', 'Livrés'], ['annule', 'Ont annulé']];
   let GM = null;
+  const tplTxt = k => { const sv = (S.settings.gmTpl || {})[k]; if(typeof sv === 'string') return sv; if(k === 'perso') return S.settings.gmPerso || ''; const t = TPL.find(x => x[0] === k); return t ? t[2] : ''; };
+  const tplChanged = k => k !== 'perso' && typeof (S.settings.gmTpl || {})[k] === 'string' && S.settings.gmTpl[k] !== (TPL.find(x => x[0] === k) || [])[2];
+  let tplT = 0; const tplKeep = (k, v) => { S.settings.gmTpl = S.settings.gmTpl || {}; S.settings.gmTpl[k] = v; if(k === 'perso') S.settings.gmPerso = v; clearTimeout(tplT); tplT = setTimeout(() => save(), 800); };
   const pendingOf = (c, ix) => c.moves.map(id => ix.get(id)).filter(m => m && (m.status === 'attente' || m.status === 'encours'));
   const fill = (msg, c, ix, generic) => { const P = pendingOf(c, ix), inPer = ordersOf(c, ix, GM.from, GM.to).filter(m => m.status !== 'annule'), src = P.length ? P : inPer;
     const prodTxt = generic ? '' : [...new Set(src.map(m => pname(m.pid) + (num(m.qty) > 1 ? ' × ' + m.qty : '')))].join(', ');
@@ -12366,7 +12369,7 @@ body.authon #wm{display:none}
       if(GM.st === 'attente') return O.some(m => m.status === 'attente' || m.status === 'encours'); if(GM.st === 'livre') return O.some(m => m.status === 'livre'); if(GM.st === 'annule') return O.some(m => m.status === 'annule'); return true; })
     .map(c => ({c, m:lastOf(c, ix, GM.from, GM.to)})).sort((x, y) => ((y.m && y.m.date) || '').localeCompare((x.m && x.m.date) || '') || ((y.m && y.m.ts) || 0) - ((x.m && x.m.ts) || 0)).map(o => o.c); };
   const chosen = () => pool().filter(c => !GM.off.has(c.key) && !(GM.skip && sentToday(c.key, GM.label)));
-  function gmSheet(){ GM = GM || {from:cFrom, to:cTo, st:'tous', pid:'', off:new Set(), tpl:'arrive', msg:TPL[0][2], label:TPL[0][1], skip:true};
+  function gmSheet(){ GM = GM || {from:cFrom, to:cTo, st:'tous', pid:'', off:new Set(), tpl:'arrive', msg:tplTxt('arrive'), label:TPL[0][1], skip:true};
     const P = pool(), C = chosen(), prods = [...new Set(clientsList().flatMap(c => Object.keys(c.prods)))].map(id => prod(id)).filter(Boolean).sort(byName);
     const vdone = S.settings.gmVcf || {}, nNew = C.filter(c => !vdone[c.key]).length, listName = `Clients ${perTxt(GM.from, GM.to)}`.slice(0, 40), ix = idx();
     const needAH = /\{adresse\}|\{horaires\}/.test(GM.msg);
@@ -12381,7 +12384,8 @@ body.authon #wm{display:none}
       <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gmSkip" ${GM.skip ? 'checked' : ''} style="width:auto"><span>Ne pas renvoyer « ${esc(GM.label)} » à ceux déjà prévenus aujourd'hui</span></label>
       <div class="sec"><h2>2. Quel message ?</h2></div>
       <div class="chips" id="gmTpl" style="flex-wrap:wrap;margin-bottom:8px">${TPL.map(([k, l]) => `<button type="button" class="chip ${GM.tpl === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
-      ${field('Message', `<textarea id="gmMsg" style="min-height:170px">${esc(GM.msg)}</textarea>`, '{nom} {produit} {reste} {adresse} {horaires} {boutique} : remplis tout seuls pour chaque client')}
+      ${field('Message', `<textarea id="gmMsg" style="min-height:170px">${esc(GM.msg)}</textarea>`, '{nom} {produit} {reste} {adresse} {horaires} {boutique} : remplis tout seuls pour chaque client. Vos changements sont gardés pour la prochaine fois.')}
+      <button type="button" class="link" id="gmReset" style="margin:-6px 0 12px;${tplChanged(GM.tpl) ? '' : 'display:none'}">Remettre le message d'origine</button>
       <div id="gmAH" style="${needAH ? '' : 'display:none'}"><div class="row2">${field('Adresse du bureau', `<input id="gmAddr" value="${esc(S.settings.gmAddr || '')}" placeholder="Ex : Av. du Commerce 12, Gombe">`)}${field('Horaires', `<input id="gmHours" value="${esc(S.settings.gmHours || '')}" placeholder="Ex : Lundi à samedi, 9 h – 17 h">`)}</div></div>
       <div class="card" style="margin-bottom:12px;white-space:pre-line;font-size:14px" id="gmPrev"></div>
       <div class="sec"><h2>3. Envoyer</h2></div>
@@ -12400,8 +12404,9 @@ body.authon #wm{display:none}
     $('#gmList').onchange = e => { const k = e.target.dataset.k; if(!k) return; if(e.target.checked) GM.off.delete(k); else GM.off.add(k); again(); };
     $('#gmAll').onclick = () => { GM.off.clear(); again(); }; $('#gmNone').onclick = () => { pool().forEach(c => GM.off.add(c.key)); again(); };
     $('#gmSkip').onchange = e => { GM.skip = e.target.checked; again(); };
-    $('#gmTpl').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const t = TPL.find(x => x[0] === b.dataset.t); GM.tpl = t[0]; GM.label = t[1]; GM.msg = t[0] === 'perso' ? (S.settings.gmPerso || '') : t[2]; again(); };
-    $('#gmMsg').oninput = e => { GM.msg = e.target.value; if(GM.tpl === 'perso') S.settings.gmPerso = GM.msg; $('#gmAH').style.display = /\{adresse\}|\{horaires\}/.test(GM.msg) ? '' : 'none'; prev(); };
+    $('#gmTpl').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const t = TPL.find(x => x[0] === b.dataset.t); GM.tpl = t[0]; GM.label = t[1]; GM.msg = tplTxt(t[0]); again(); };
+    $('#gmMsg').oninput = e => { GM.msg = e.target.value; tplKeep(GM.tpl, GM.msg); $('#gmReset').style.display = tplChanged(GM.tpl) ? '' : 'none'; $('#gmAH').style.display = /\{adresse\}|\{horaires\}/.test(GM.msg) ? '' : 'none'; prev(); };
+    $('#gmReset').onclick = () => { const t = TPL.find(x => x[0] === GM.tpl); if(!t) return; if(S.settings.gmTpl) delete S.settings.gmTpl[GM.tpl]; save(); GM.msg = t[2]; again(); toast("Message d'origine remis"); };
     const keepAH = () => { const a = $('#gmAddr').value.trim(), h = $('#gmHours').value.trim(); if(a !== (S.settings.gmAddr || '') || h !== (S.settings.gmHours || '')){ S.settings.gmAddr = a; S.settings.gmHours = h; save(); } prev(); };
     $('#gmAddr').oninput = keepAH; $('#gmHours').oninput = keepAH;
     $('#gmVcf').onclick = async () => { const L = chosen(), V = S.settings.gmVcf || {}, N = L.filter(c => !V[c.key]), use = N.length ? N : L; if(!use.length) return toast('Aucun client choisi');
