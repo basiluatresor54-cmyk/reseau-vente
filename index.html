@@ -6198,7 +6198,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '1b237750c2';
+const APP_BUILD = '698e81d9fb';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -12727,6 +12727,7 @@ body.authon #wm{display:none}
     // 5. suivis du jour
     const nf = typeof window.__fuList === 'function' ? window.__fuList().length : 0;
     if(nf) out.push({p:5, c:'g', t:`Suivis du jour : ${nf} client(s)`, d:'Remerciements, suivis et relances, prêts à envoyer', a:[['fuopen', 'Commencer']]});
+    (window.__todoExtra || []).forEach(f => { try{ out.push(...(f() || [])); }catch(e){ console.error(e); } });
     return out.sort((x, y) => x.p - y.p); };
 
   const row = it => `<div class="tdIt"><span class="tdDot ${it.c}"></span><div class="tdM"><div class="tdT">${esc(it.t)}</div>${it.d ? `<div class="tdD">${esc(it.d)}</div>` : ''}
@@ -12752,6 +12753,145 @@ body.authon #wm{display:none}
     .tdDot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;margin-top:6px}.tdDot.r{background:#dc2626}.tdDot.o{background:#f59e0b}.tdDot.b{background:#3b82f6}.tdDot.g{background:#16a34a}
     .tdM{flex:1;min-width:0}.tdT{font-weight:700;font-size:15px}.tdD{font-size:13px;color:var(--muted);margin-top:2px}.tdA{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}`;
   document.head.appendChild(css);
+})();
+
+/* ---------- Mot de passe oublié : code de secours du patron, demandes de l'équipe au patron ---------- */
+(function(){
+  if(typeof ONLINE === 'undefined' || typeof A === 'undefined') return;
+  try{ if(typeof ACT_PERM !== 'undefined'){ ACT_PERM.pwreq = 'equipe'; ACT_PERM.pwcode = 'equipe'; } }catch(_){ }
+  const isOwner = () => ONLINE && ONLINE.shop && ONLINE.role === 'proprietaire';
+  const myDigits = () => { try{ return String(ONLINE.user.email || '').split('@')[0]; }catch(_){ return ''; } };
+  const ccNow = () => { try{ return localStorage.getItem('stock_online_cc') || '243'; }catch(_){ return '243'; } };
+  const errTxt = e => { const m = (e && (e.message || e.msg)) || ''; return /fetch|network|Failed/i.test(m) ? 'Pas de connexion internet. Réessayez.' : (m || 'Erreur, réessayez.'); };
+  const phoneRow = () => `<div class="row3" style="grid-template-columns:1.1fr 2fr">${field('Pays', `<select name="cc">${ccOptions(ccNow())}</select>`)}${field('Votre numéro de téléphone', `<input name="phone" type="tel" required autocomplete="tel" placeholder="0812345678">`)}</div>`;
+
+  /* 1) Écran de connexion : « Mot de passe oublié ? » */
+  if(typeof showAuth === 'function'){ const sa0 = showAuth;
+    showAuth = function(mode){ const r = sa0.apply(this, arguments); try{ if((mode || 'login') === 'login' && !document.getElementById('pwFg')){ const f = document.getElementById('authf');
+        if(f){ f.insertAdjacentHTML('afterend', `<button type="button" class="btn block" id="pwFg" style="margin-top:10px">Mot de passe oublié ?</button>`); document.getElementById('pwFg').onclick = forgot; } } }catch(e){ console.error(e); } return r; }; }
+  function forgot(){
+    const el = authShell(`<h3 style="margin-bottom:6px">Mot de passe oublié</h3><p class="note" style="margin-bottom:14px">Qui êtes-vous ?</p>
+      <button type="button" class="btn primary block" id="fgM">Je suis livreur, vendeur ou gérant</button><p class="note" style="margin:6px 0 14px">Votre patron reçoit la demande et vous donne un nouveau mot de passe.</p>
+      <button type="button" class="btn primary block" id="fgP">Je suis le patron</button><p class="note" style="margin:6px 0 14px">Avec votre code de secours.</p>
+      <button type="button" class="link" id="fgBack">‹ Retour à la connexion</button>`);
+    el.querySelector('#fgM').onclick = forgotMember; el.querySelector('#fgP').onclick = forgotOwner; el.querySelector('#fgBack').onclick = () => showAuth('login'); }
+  function forgotMember(){
+    const el = authShell(`<h3 style="margin-bottom:10px">Demander au patron</h3><form id="fgf" novalidate>${phoneRow()}<p class="auth-msg" id="fgMsg"></p>
+      <button class="btn primary block" id="fgGo">Envoyer la demande</button></form><button type="button" class="link" id="fgBack" style="margin-top:12px">‹ Retour</button>`);
+    el.querySelector('#fgBack').onclick = forgot;
+    el.querySelector('#fgf').onsubmit = async e => { e.preventDefault(); const E = e.target.elements, d = telDigits(E.cc.value, E.phone.value), b = el.querySelector('#fgGo');
+      if(d.length < 8){ el.querySelector('#fgMsg').textContent = 'Numéro de téléphone invalide.'; return; }
+      b.disabled = true; const {error} = await sb.rpc('pw_request', {p_phone:d}); b.disabled = false;
+      if(error){ el.querySelector('#fgMsg').textContent = errTxt(error); return; }
+      authShell(`<h3 style="margin-bottom:10px">Demande envoyée</h3><p class="note" style="margin-bottom:14px">Votre patron la voit sur son accueil. Il vous enverra le nouveau mot de passe par WhatsApp. Pour aller plus vite, appelez-le.</p>
+        <button type="button" class="btn primary block" id="fgOk">Retour à la connexion</button>`).querySelector('#fgOk').onclick = () => showAuth('login'); }; }
+  function forgotOwner(){
+    const el = authShell(`<h3 style="margin-bottom:10px">Patron : nouveau mot de passe</h3><form id="fgf" novalidate>${phoneRow()}
+      ${field('Code de secours', `<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="Ex : ABCDE-12345" style="letter-spacing:.06em;font-weight:700">`)}
+      ${field('Nouveau mot de passe', `<input name="pw" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="6 caractères minimum">`)}
+      <p class="auth-msg" id="fgMsg"></p><button class="btn primary block" id="fgGo">Changer et me connecter</button></form>
+      <p class="note" style="margin-top:12px">Pas de code de secours ? <a class="link" href="${supportLink('Bonjour BASILUA TECH, j\'ai oublié mon mot de passe Réseau & Vente (patron). Mon numéro : ')}" target="_blank" rel="noopener">Contactez BASILUA TECH sur WhatsApp</a></p>
+      <button type="button" class="link" id="fgBack" style="margin-top:8px">‹ Retour</button>`);
+    el.querySelector('#fgBack').onclick = forgot;
+    el.querySelector('#fgf').onsubmit = async e => { e.preventDefault(); const E = e.target.elements, d = telDigits(E.cc.value, E.phone.value), m = el.querySelector('#fgMsg'), b = el.querySelector('#fgGo'), pw = E.pw.value.trim();
+      if(d.length < 8) return m.textContent = 'Numéro de téléphone invalide.';
+      if(E.code.value.replace(/[^A-Za-z0-9]/g, '').length < 10) return m.textContent = 'Le code de secours a 10 lettres et chiffres.';
+      if(pw.length < 6) return m.textContent = 'Mot de passe : 6 caractères minimum.';
+      b.disabled = true; b.textContent = 'Patientez…';
+      const {data, error} = await sb.rpc('pw_recover', {p_phone:d, p_code:E.code.value, p_password:pw});
+      const bad = error ? errTxt(error) : data === 'ok' ? '' : ({bad:'Numéro ou code de secours incorrect.', locked:'Trop d\'essais. Réessayez dans 1 heure.', many:'Trop d\'essais. Réessayez plus tard.', short:'Mot de passe : 6 caractères minimum.'}[data] || 'Erreur, réessayez.');
+      if(bad){ b.disabled = false; b.textContent = 'Changer et me connecter'; m.textContent = bad; return; }
+      try{ localStorage.setItem('stock_online_cc', E.cc.value); }catch(_){ }
+      const r = await sb.auth.signInWithPassword({email:telEmail(d), password:pw});
+      if(r.error){ showAuth('login', 'Mot de passe changé. Connectez-vous avec le nouveau mot de passe.'); return; }
+      location.reload(); }; }
+
+  /* 2) Patron : créer son code de secours (Réglages) */
+  let codeDate;
+  const loadCodeDate = async () => { if(!isOwner()) return; try{ const {data, error} = await sb.rpc('owner_recovery_code_date'); if(!error) codeDate = data || null; }catch(_){ } };
+  A.pwcode = () => { if(!isOwner()) return;
+    sheet('Code de secours', `<p class="note" style="margin-bottom:12px">Si vous oubliez votre mot de passe, ce code vous permet d'en mettre un nouveau vous-même, sans attendre personne. Gardez-le en lieu sûr : il ne sert qu'une seule fois.</p>
+      ${codeDate ? `<p class="note" style="margin-bottom:12px">Vous avez déjà un code (créé le ${esc(dAbs(String(codeDate).slice(0, 10)))}). En créer un nouveau annule l'ancien.</p>` : ''}
+      <p class="auth-msg" id="pcMsg"></p><button class="btn primary block" id="pcGo">${codeDate ? 'Créer un nouveau code' : 'Créer mon code de secours'}</button>`);
+    document.getElementById('pcGo').onclick = async () => { const b = document.getElementById('pcGo'); b.disabled = true; const {data, error} = await sb.rpc('owner_new_recovery_code'); b.disabled = false;
+      if(error){ document.getElementById('pcMsg').textContent = errTxt(error); return; } codeDate = new Date().toISOString();
+      const msg = `Mon code de secours Réseau & Vente : ${data}\n(à utiliser seulement si j'oublie mon mot de passe : Se connecter → Mot de passe oublié → Je suis le patron)`;
+      sheet('Votre code de secours', `<p class="note" style="margin-bottom:10px">Notez-le maintenant. Il ne sera plus jamais affiché.</p>
+        <div class="card" id="pcCode" style="text-align:center;font-size:26px;font-weight:800;letter-spacing:.08em;margin-bottom:12px">${esc(data)}</div>
+        <a class="btn wa block" href="${waLink('+' + myDigits(), msg)}" target="_blank" rel="noopener">${ico('wa')} Me l'envoyer sur WhatsApp</a>
+        <button class="btn block" style="margin-top:8px" id="pcCopy">Copier</button>`);
+      document.getElementById('pcCopy').onclick = () => { try{ navigator.clipboard.writeText(data); toast('Code copié'); }catch(_){ } };
+      try{ render(); }catch(_){ } }; };
+
+  /* 3) Patron : demandes de l'équipe → « À faire aujourd'hui » (2 touches : Nouveau mot de passe → Mettre ce mot de passe) */
+  let REQ = [], pend = null, lastLoad = 0;
+  const loadReq = async () => { if(!isOwner()) return; lastLoad = Date.now();
+    try{ const {data, error} = await sb.rpc('owner_pw_requests', {p_shop:ONLINE.shop.id}); if(error) return; const n = JSON.stringify(data || []); if(n !== JSON.stringify(REQ)){ REQ = data || []; if(view === 'home') render(); } }catch(_){ } };
+  window.__pwReqs = () => REQ;
+  A.pwreq = async uid => { if(!isOwner()) return;
+    if(typeof TEAM !== 'undefined' && !Array.isArray(TEAM.members)){ try{ await loadTeam(); }catch(_){ } }
+    if(!(TEAM.members || []).some(m => m.user_id === uid)){ toast('Ce membre ne fait plus partie de l\'équipe'); done(uid); return; }
+    pend = uid; A.mpw(uid); };
+  const done = async uid => { REQ = REQ.filter(r => r.user_id !== uid); try{ await sb.rpc('owner_pw_request_done', {p_shop:ONLINE.shop.id, p_user:uid}); }catch(_){ } try{ render(); }catch(_){ } };
+  if(typeof sheet === 'function'){ const sh0 = sheet;
+    sheet = function(title){ const r = sh0.apply(this, arguments); try{ if(title === 'Mot de passe changé' && pend){ const u = pend; pend = null; done(u); } }catch(_){ } return r; }; }
+  const ROLE = {gerant:'gérant', vendeur:'vendeur', livreur:'livreur'};
+  (window.__todoExtra = window.__todoExtra || []).push(() => {
+    if(!isOwner()) return [];
+    const out = REQ.map(r => ({p:0, c:'r', t:`${r.display_name || r.phone} a oublié son mot de passe`, d:`${ROLE[r.role] || r.role} · demandé ${String(r.created_at || '').slice(0, 10) === today() ? "aujourd'hui" : 'le ' + dAbs(String(r.created_at).slice(0, 10))}`, a:[[`pwreq:${r.user_id}`, 'Nouveau mot de passe']]}));
+    if(codeDate === null) out.push({p:6, c:'b', t:'Créez votre code de secours', d:'Pour retrouver votre compte vous-même si vous oubliez votre mot de passe.', a:[['pwcode', 'Créer']]});
+    return out; });
+  const tick = () => { if(document.visibilityState !== 'hidden' && isOwner() && Date.now() - lastLoad > 4 * 60e3) loadReq(); };
+  setInterval(tick, 60e3); document.addEventListener('visibilitychange', tick);
+  let first = false;
+  const r0 = render;
+  render = function(){ const out = r0.apply(this, arguments); try{
+      if(isOwner() && !first){ first = true; setTimeout(() => { loadReq(); loadCodeDate().then(() => { if(view === 'home' && codeDate === null) render(); }); }, 2500); }
+      const M = document.getElementById('main');
+      if(view === 'reglages' && isOwner() && M && !M.querySelector('#pwCodeBtn')){ const a = M.querySelector('#myPw'); if(a) a.insertAdjacentHTML('afterend', `<button class="btn block" id="pwCodeBtn" style="margin-bottom:8px" data-a="pwcode">Code de secours (mot de passe oublié)</button>`); }
+    }catch(e){ console.error(e); } return out; };
+})();
+
+/* ---------- Aide « ? » sur chaque écran + recherche partout depuis le haut ---------- */
+(function(){
+  if(typeof render !== 'function' || typeof A === 'undefined') return;
+  // Vidéos YouTube (à remplir quand les vidéos seront prêtes) : {ventes:'https://youtu.be/…'}
+  const HELP_VIDEOS = {};
+  const H = {
+    home:['Accueil', ["« À faire aujourd'hui » montre le plus urgent en premier : clients pas satisfaits, livraisons en retard, rendez-vous, alertes, suivis.", "Touchez un bouton dans la liste pour agir tout de suite.", "Le bouton + en bas ajoute une vente, une entrée de stock ou une dépense.", "La barre « Un mot » cherche partout : client, produit, livreur, vente."]],
+    stock:['Stock', ['Chaque produit montre ce qui reste au dépôt et chez les livreurs.', "Pour ajouter de la marchandise : bouton + puis « Entrée de stock ».", "Pour donner des produits à un livreur : « Envoi au livreur ».", 'Un produit en stock bas apparaît sur l\'accueil.']],
+    ventes:['Ventes et livraisons', ['Toutes les commandes : en attente, en cours, livrées, annulées.', 'Touchez une vente pour la voir, la relancer, la passer à un autre livreur ou l\'annuler.', 'La date de livraison prévue sert aux alertes de retard.', 'Le reçu peut être envoyé au client sur WhatsApp.']],
+    livreurs:['Livreurs', ['Chaque livreur avec sa ville, son stock et l\'argent qu\'il doit verser.', 'Touchez un livreur pour voir son relevé, enregistrer un versement ou payer sa commission.', 'Pour l\'inviter dans l\'application : Plus → Équipe.']],
+    plus:['Plus', ['Tous les autres outils : clients, dépenses, bilan, rapport, réglages, équipe…', 'Utilisez la recherche en haut pour trouver vite un outil.']],
+    clients:['Clients', ['Le répertoire de tous vos clients, avec la date du dernier achat.', 'Pastille verte : client récent. Orange : à relancer. Rouge : pas d\'achat depuis longtemps.', 'Les onglets trient : nouveaux, fidèles (VIP), à risque, perdus, ont reporté, pas encore commandé.', '« Message groupé » envoie le même message à plusieurs clients sur WhatsApp.']],
+    depenses:['Dépenses', ['Notez chaque dépense (transport, pub, loyer…). Elles sont retirées du bénéfice.']],
+    bilan:['Bilan du mois', ['Ventes, achats, commissions, dépenses et bénéfice final du mois choisi.']],
+    credits:['Ventes à crédit', ['Les clients qui doivent encore de l\'argent. Notez chaque paiement reçu.']],
+    livre:['Le Livre', ['Toutes les opérations, dans l\'ordre. Utile pour vérifier ou corriger une erreur.']],
+    reglages:['Réglages', ['Nom de la boutique, logo, couleur, frais de livraison, taux du dollar…', 'Changer mon mot de passe, et le code de secours pour le patron.']],
+    import:['Commandes import', ['Les commandes passées à l\'étranger : étapes (commandé, expédié, arrivé, livré), lots et paiements du client.']],
+    stockhist:['Historique du stock', ['Chaque entrée et sortie de stock, jour par jour.']],
+    rapport:['Rapport de la semaine', ['Le résumé de la semaine, et le sérieux des livreurs.']],
+    releve:['Relevé du livreur', ['Ce que le livreur a reçu, vendu, versé, et ce qu\'il doit encore.']],
+    jour:['Rapport du jour', ['Les ventes et l\'argent de la journée.']],
+    equipe:['Équipe', ['Invitez un livreur, un vendeur ou un gérant avec son numéro.', 'Si quelqu\'un a oublié son mot de passe : touchez « Mot de passe » à côté de son nom.']],
+    moi:['Mes livraisons', ['Vos commandes à livrer aujourd\'hui, en premier celles relancées par le patron.', 'Touchez une commande pour appeler la cliente, la marquer « Livré » ou la reporter avec une raison.', 'Le soir, versez l\'argent et notez le versement.']]
+  };
+  const SEARCH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  A.helpv = () => { const v = view, h = H[v] || [(typeof SUB !== 'undefined' && SUB[v]) || 'Cet écran', ['Touchez les boutons pour agir. En cas de doute, posez votre question à BASILUA TECH.']], vid = HELP_VIDEOS[v];
+    sheet('Aide : ' + h[0], `<ul style="margin:0 0 14px 18px;padding:0;line-height:1.5">${h[1].map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul>
+      ${vid ? `<a class="btn primary block" href="${esc(vid)}" target="_blank" rel="noopener" style="margin-bottom:8px">Voir la vidéo</a>` : ''}
+      <a class="btn block" href="guide.html" target="_blank" rel="noopener" style="margin-bottom:8px">Guide complet</a>
+      <a class="btn wa block" href="${supportLink('Bonjour BASILUA TECH, j\'ai une question sur l\'écran « ' + h[0] + ' » : ')}" target="_blank" rel="noopener">${ico('wa')} Poser une question</a>`); };
+  try{ if(typeof ACT_PERM !== 'undefined') delete ACT_PERM.helpv; }catch(_){ }
+  const r0 = render;
+  render = function(){ const out = r0.apply(this, arguments); try{
+      const T = document.getElementById('top'); if(T && !T.querySelector('#helpBtn')){
+        const liv = typeof ONLINE !== 'undefined' && ONLINE && ONLINE.role === 'livreur';
+        const html = (!liv && view !== 'home' ? `<button class="ntbell topic" id="topSearch" data-a="gsearch" aria-label="Rechercher partout">${SEARCH_SVG}</button>` : '') + `<button class="ntbell topic" id="helpBtn" data-a="helpv" aria-label="Aide" style="font-weight:800;font-size:17px">?</button>`;
+        const at = T.querySelector('#ntbell') || T.querySelector('#syncpill'); if(at) at.insertAdjacentHTML('beforebegin', html); else T.insertAdjacentHTML('beforeend', html); }
+    }catch(e){ console.error(e); } return out; };
+  const css = document.createElement('style'); css.textContent = '.top .topic{display:grid;place-items:center;color:inherit;width:34px;padding:0}.top .grow{min-width:0}'; document.head.appendChild(css);
 })();
 </script>
 </body>
