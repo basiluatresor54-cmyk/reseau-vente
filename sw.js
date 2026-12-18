@@ -1,5 +1,5 @@
 /* Stock & Livreurs — service worker : ouverture instantanée et hors connexion */
-const VERSION = '0d847959b4';
+const VERSION = '176ba49b05';
 const CACHE = 'stock-livreurs-' + VERSION;
 const CORE = ['./', 'index.html', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'guide.html', 'conditions.html'];
 self.addEventListener('install', e => {
@@ -23,6 +23,11 @@ self.addEventListener('fetch', e => {
     }catch(_){ }
     return Response.redirect(new URL('./?partage=1', self.registration.scope).href, 303);
   })());
+});
+/* Photos des produits (stockage en ligne) : gardées sur le téléphone, visibles même sans réseau */
+self.addEventListener('fetch', e => {
+  const req = e.request; if(req.method !== 'GET' || !/\/storage\/v1\/object\/public\/vitrine\//.test(req.url)) return;
+  e.respondWith(caches.open('photos-v1').then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if(r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }))));
 });
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
