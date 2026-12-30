@@ -1,5 +1,5 @@
 /* Stock & Livreurs — service worker : ouverture instantanée et hors connexion */
-const VERSION = '754f942212';
+const VERSION = '754f942212-e1';
 const CACHE = 'stock-livreurs-' + VERSION;
 const CORE = ['./', 'index.html', 'supabase.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'guide.html', 'conditions.html'];
 self.addEventListener('install', e => {
@@ -33,19 +33,22 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if(req.method !== 'GET' || url.origin !== location.origin) return;           // Supabase et WhatsApp : jamais en cache
   if(url.pathname.endsWith('version.json')){ e.respondWith(fetch(req, {cache:'no-store'}).catch(() => new Response('{}', {headers:{'Content-Type':'application/json'}}))); return; }
-  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  // Seule l'adresse de l'application elle-même ouvre l'application. La boutique, les guides et les modules gardent leur propre page.
+  const root = new URL(self.registration.scope).pathname, rest = url.pathname.startsWith(root) ? url.pathname.slice(root.length) : null;
+  if(rest === null || /^(boutique|vente|marketing)(\/|$)/.test(rest)) return;   // dossiers à part : le navigateur les ouvre normalement
+  const isPage = rest === '' || rest === 'index.html';
   if(isPage){
     if(url.searchParams.has('fresh')) return; // téléchargement de la nouvelle version (réseau seulement)
     // Page : la copie gardée s'ouvre tout de suite (même avec un réseau faible) ; la nouvelle version se télécharge derrière
-    e.respondWith(caches.match('index.html').then(hit => {
+    e.respondWith(caches.open(CACHE).then(c => c.match('index.html')).then(hit => {
       const net = fetch(req.url, {cache:'no-store', credentials:'same-origin'});
       if(hit){ e.waitUntil(timeout(net, 120000).then(r => { if(r && r.ok) return caches.open(CACHE).then(x => x.put('index.html', r)); }).catch(() => {})); return hit; }
-      return timeout(net, 20000).then(r => { if(r && r.ok){ const c = r.clone(); caches.open(CACHE).then(x => x.put('index.html', c)); } return r; }).catch(() => caches.match('./'));
+      return timeout(net, 20000).then(r => { if(r && r.ok){ const c = r.clone(); caches.open(CACHE).then(x => x.put('index.html', c)); } return r; }).catch(() => caches.open(CACHE).then(c => c.match('./')));
     }));
     return;
   }
-  // Fichiers (images, supabase.js…) : copie gardée d'abord, mise à jour en arrière-plan
-  e.respondWith(caches.match(req).then(hit => {
+  // Fichiers et guides : copie gardée d'abord, mise à jour en arrière-plan
+  e.respondWith(caches.open(CACHE).then(c => c.match(req)).then(hit => {
     const net = fetch(req).then(r => { if(r && r.ok){ const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; }).catch(() => hit);
     return hit || net;
   }));

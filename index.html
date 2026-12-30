@@ -6013,8 +6013,12 @@ async function logout(force){
     const n = ONLINE.shop && shopWritable() ? computeDirty().length : 0;
     if(n && !await ask(`${n} modification(s) ne sont pas encore envoyées en ligne (pas de connexion ?). Si vous vous déconnectez maintenant, elles seront perdues. Continuer ?`, 'Se déconnecter quand même')) return;
   }
+  // Retenu avant la déconnexion : l'événement « déconnecté » vide ONLINE.shop, et la copie des ventes restait alors sur l'appareil
+  const mine = ONLINE.shop ? KEY : null;
+  // Sans confirmation du commerçant, une copie qui contient des ventes non envoyées n'est jamais effacée
+  const keep = !!(mine && force && shopWritable() && computeDirty().length);
   try{ if(sb) await sb.auth.signOut(); }catch(_){}
-  try{ localStorage.removeItem(LAST_KEY); if(ONLINE.shop){ localStorage.removeItem(KEY); localStorage.removeItem(KEY + '_sync'); } }catch(_){}
+  try{ localStorage.removeItem(LAST_KEY); if(mine && !keep){ localStorage.removeItem(mine); localStorage.removeItem(mine + '_sync'); } }catch(_){}
   ONLINE.user = ONLINE.shop = null; ONLINE.shops = []; window.APP_ME = null;
   S = defaults(); closeSheet(); showAuth('login');
 }
@@ -6199,7 +6203,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'ed03e7fdec';
+const APP_BUILD = 'b6035cdf45';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
