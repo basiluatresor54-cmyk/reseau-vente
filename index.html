@@ -6244,7 +6244,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'c3b65cb9d0';
+const APP_BUILD = 'b4332ee6e2';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13403,8 +13403,8 @@ body.authon #wm{display:none}
 (() => {
   if(typeof ONLINE === 'undefined') return;
   const MK = new URL('marketing/', location.href.split(/[?#]/)[0]).href;
-  // Ouverture progressive : la carte n'apparaît que dans ces boutiques. Mettre null pour l'ouvrir à toutes.
-  const MK_SHOPS = ['f42afea5-d4e9-4e09-962f-4260096cadcd'];
+  // Ouvert à toutes les boutiques le 01/01/2027 (accord de Mr Basilua). Pour refermer : remettre la liste, et base/marketing-ouvert-retour-arriere.sql.
+  const MK_SHOPS = null;
   const mkOk = () => !!ONLINE.shop && ['proprietaire', 'gerant'].includes(ONLINE.role) && (!MK_SHOPS || MK_SHOPS.includes(ONLINE.shop.id));
   const ICO = '<svg class="i" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>';
   let going = false;
