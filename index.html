@@ -2201,7 +2201,7 @@ function invForm(loc){
     <div class="row2">${field('Date du contrôle', `<input name="date" type="date" value="${today()}" max="${today()}">`)}${field('Note', `<input name="note" placeholder="Optionnel">`)}</div>
     <button class="btn primary block">Enregistrer le contrôle</button></form>`);
   const f = $('#invf'), E = f.elements;
-  const diff = () => { const out = []; rows.forEach(([p,e]) => { const v = qr(p, E['c_' + p.id].value); if(v !== e) out.push(`${esc(p.name)} : <b class="${v < e ? 'red' : 'green'}">${v - e > 0 ? '+' : ''}${r3(v - e)}</b>`); }); $('#invDiff').innerHTML = out.length ? '⚠️ Écarts : ' + out.join(' · ') : '✅ Aucun écart pour le moment'; };
+  const diff = () => { const out = []; if(!f.isConnected) return; rows.forEach(([p,e]) => { if(!E['c_' + p.id]) return; const v = qr(p, E['c_' + p.id].value); if(v !== e) out.push(`${esc(p.name)} : <b class="${v < e ? 'red' : 'green'}">${v - e > 0 ? '+' : ''}${r3(v - e)}</b>`); }); $('#invDiff').innerHTML = out.length ? '⚠️ Écarts : ' + out.join(' · ') : '✅ Aucun écart pour le moment'; };
   f.oninput = diff; diff();
   f.onsubmit = e => { e.preventDefault();
     const date = E.date.value || today(), note = E.note.value.trim(), id = uid(), ts = Date.now(), lns = [], add = [];
@@ -2588,7 +2588,7 @@ function productForm(id, opt = {}){
   const setKind = pack => { E.iskit.checked = pack; if($('#usec')) $('#usec').hidden = pack; if($('#supw')) $('#supw').hidden = pack; if($('#perimw')) $('#perimw').hidden = pack; if($('#varw')) $('#varw').hidden = pack; if($('#caracw')) $('#caracw').hidden = pack; $('#kitw').hidden = !pack; if($('#initw')) $('#initw').hidden = pack; E.buy.required = !pack; E.name.required = !pack; if(buyBox) buyBox.hidden = pack;
     if(pack) $('#kitComm').appendChild(commBox); else commHome.parentNode.insertBefore(commBox, commHome);
     $('#sht').textContent = p ? $('#sht').textContent : (pack ? '🎁 Nouveau pack / promo' : 'Nouveau produit'); E.name.placeholder = pack ? 'Ex : Gamme complète Golden Hair' : 'Ex : Sac de poitrine'; kitSum(); };
-  const kitSum = () => { if(!E.iskit.checked){ $('#kitSum').innerHTML = ''; return; }
+  const kitSum = () => { if(!$('#kitSum')) return; if(!E.iskit.checked){ $('#kitSum').innerHTML = ''; return; }
     const rows = [...f.querySelectorAll('#kitRows .kitrow')].map(r => [prod(r.querySelector('[name=kp]').value), Math.max(1, Math.round(num(r.querySelector('[name=kq]').value)))]).filter(([x]) => x);
     if(!rows.length){ $('#kitSum').innerHTML = 'Choisissez les produits du pack.'; return; }
     const sepU = rows.reduce((t, [x, q]) => t + toUSD(num(x.sell), x.cur) * q, 0), costU = rows.reduce((t, [x, q]) => t + unitCostUSD(x) * q, 0);
@@ -2694,6 +2694,7 @@ function prodSheet(id){
 function moveForm(type, opt = {}){
   const m = opt.id ? S.moves.find(x => x.id === opt.id) : null;
   if(m) type = m.type;
+  if(!['entree', 'envoi', 'retour', 'vente', 'perte'].includes(type)){ toast(type === 'ajust' ? 'Cette ligne vient d’un contrôle de stock : refaites un contrôle pour la corriger' : 'Cette opération ne se modifie pas ici'); return; }
   if(!S.products.length){ toast("Ajoutez d'abord un produit"); productForm(); return; }
   if((type === 'envoi' || type === 'retour') && !S.livreurs.length){ toast("Ajoutez d'abord un livreur"); livForm(); return; }
   const stEx = stockAt(m ? S.moves.filter(x => x.id !== m.id) : S.moves);
@@ -6243,7 +6244,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'df269e45d1';
+const APP_BUILD = '458f8d6df7';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -6826,7 +6827,7 @@ A.livchange = (_, el) => { const m = S.moves.find(x => x.id === el.dataset.id); 
     if(Math.abs(d) < 1){ o.innerHTML = '✅ Compte juste, rien à rendre'; o.style.color = 'var(--ok)'; return; }
     o.innerHTML = d > 0 ? `À rendre au client :<br><span class="num">${amt(Math.round(d), 'FC')}</span><br><span class="note">(≈ ${money(d / rt)})</span>` : `⚠️ Il manque :<br><span class="num">${amt(Math.round(-d), 'FC')}</span><br><span class="note">(≈ ${money(-d / rt)})</span>`;
     o.style.color = d > 0 ? 'var(--ok)' : 'var(--bad,#dc2626)'; };
-  $('#chG').oninput = upd; $('#chC').onchange = upd; setTimeout(() => $('#chG').focus(), 100);
+  $('#chG').oninput = upd; $('#chC').onchange = upd; setTimeout(() => { const c = $('#chG'); if(c) c.focus(); }, 100);
 };
 // Mon point du jour : ce que le livreur a fait aujourd'hui, à envoyer au patron
 A.livpoint = () => { const lid = ONLINE.shop && ONLINE.shop.livreur_id, L = liv(lid); if(!lid) return; const T = today(), s = livStats(lid);
@@ -7471,7 +7472,7 @@ A.decllist = () => {
 A.declok = async (id) => {
   const d = S.moves.find(m => m.id === id); if(!d || d.status !== 'attente') return;
   if(!await ask(`Confirmer que vous avez reçu ${amt(num(d.amount), d.cur)} de ${esc(lname(d.liv))} (${esc(d.method || '')}${d.ref ? ', réf ' + esc(d.ref) : ''}) ?`, 'Oui, reçu', false)) return;
-  S.moves.push({id:uid(), ts:Date.now(), type:'versement', liv:d.liv, amount:num(d.amount), cur:d.cur, rate:num(d.rate) || rate(), date:today(), note:[d.method, d.ref ? 'réf ' + d.ref : ''].filter(Boolean).join(' · ') + ' (déclaré par le livreur)', decl:d.id});
+  const vid = 'v_' + d.id; if(!S.moves.some(m => m.id === vid || m.decl === d.id)) S.moves.push({id:vid, ts:Date.now(), type:'versement', liv:d.liv, amount:num(d.amount), cur:d.cur, rate:num(d.rate) || rate(), date:today(), note:[d.method, d.ref ? 'réf ' + d.ref : ''].filter(Boolean).join(' · ') + ' (déclaré par le livreur)', decl:d.id});
   d.status = 'confirme'; d.confirmed = today();
   notifyShop('livreur', '✅ Versement confirmé', `${amt(num(d.amount), d.cur)} bien reçu. Merci !`, {livreur_id:d.liv, tag:'declok-' + d.id});
   save(); if(livStats(d.liv).toRemit <= 0.009) cheer('🎉 Versement confirmé — ' + lname(d.liv) + ' a tout versé !', 120); else cheer('Versement confirmé ✅ Le reste à verser est mis à jour', 50);
@@ -8551,7 +8552,7 @@ function netPaint(){ let b = document.getElementById('netbar'); if(!b && documen
 function netStart(){ NET.n++; NET.last = Date.now(); if(!NET.t) NET.t = setTimeout(() => { NET.t = null; netPaint(); }, 300); }
 function netEnd(){ NET.n = Math.max(0, NET.n - 1); if(!NET.n){ clearTimeout(NET.t); NET.t = null; netPaint(); document.querySelectorAll('.btn.is-busy').forEach(b => b.classList.remove('is-busy')); } }
 if(window.fetch){ const f0 = window.fetch.bind(window); window.fetch = function(u){ const url = String(u && u.url || u || ''); const watch = /supabase\.co\//.test(url); if(watch) netStart(); const p = f0.apply(this, arguments); return watch ? p.finally(netEnd) : p; }; }
-if(sb && typeof sb.rpc === 'function' && !/supabase\.co/.test(String(sb.supabaseUrl || ''))){ const r0 = sb.rpc.bind(sb); sb.rpc = function(){ netStart(); const p = r0.apply(this, arguments); Promise.resolve(p).finally(netEnd); return p; }; }
+if(sb && typeof sb.rpc === 'function' && !/supabase\.co/.test(String(sb.supabaseUrl || ''))){ const r0 = sb.rpc.bind(sb); sb.rpc = function(){ netStart(); const p = r0.apply(this, arguments), t0 = p.then.bind(p); p.then = (a, b) => t0(x => { netEnd(); return a ? a(x) : x; }, e => { netEnd(); if(b) return b(e); throw e; }); return p; }; }
 // Bouton qui tourne pendant l'envoi d'un formulaire (jamais plus de 10 s)
 document.addEventListener('submit', e => { const f = e.target; if(!(f instanceof HTMLFormElement) || !f.closest('#ov')) return;
   const b = f.querySelector('button.primary:not([type=button]), button:not([type])'); if(!b) return;
@@ -10289,7 +10290,7 @@ html.fx.glass .daycard.halo-up,html.fx.glass .daycard.halo-dn{animation:haloP 3s
         if(go && tx && navigator.clipboard && navigator.clipboard.readText){
           go.insertAdjacentHTML('beforebegin', `<button type="button" class="btn primary sm" id="pasteClip">Coller et remplir</button>`); go.classList.remove('primary');
           document.getElementById('pasteClip').onclick = async () => { try{ const t = await navigator.clipboard.readText(); if(!t || !t.trim()) return toast('Copiez d\'abord les messages du client dans WhatsApp'); tx.value = t; go.click(); }catch(_){ tx.focus(); toast('Appui long dans la case puis « Coller », puis « Remplir automatiquement »'); } }; }
-        if(go) go.addEventListener('click', () => setTimeout(() => { try{
+        if(go) go.addEventListener('click', () => setTimeout(() => { if(!f.isConnected) return; try{
           const o = parseOrder((tx || {}).value || '');
           if(E.loc && E.loc.value) E.loc.dispatchEvent(new Event('change'));
           if(o.geo && document.getElementById('vGeo') && !document.getElementById('vGeo').value){ const g = o.geo; document.getElementById('vGeo').value = g.lat != null ? g.lat + ', ' + g.lng : g.url; }
@@ -13500,7 +13501,7 @@ body.authon #wm{display:none}
       root.querySelectorAll('table').forEach(t => { const r = t.rows[0]; if(!r) return; const k = [...r.cells].findIndex(c => /commission/i.test(c.textContent)); if(k >= 0) for(const x of [...t.rows]) if(x !== r && x.cells.length === r.cells.length) x.deleteCell(k); if(k >= 0) r.deleteCell(k); }); }
     root.querySelectorAll('.biCost, #cmdMarge, #kitSum').forEach(e => { e.style.display = 'none'; });
     root.querySelectorAll('.card, .warnbox, .sec, .note, p, button.it').forEach(e => { if(!e.children.length || e.matches('.note, p, .sec, button.it')){ const t = e.textContent; if(t.length < 260 && !e.querySelector('input,select,form') && hide(t)) e.remove(); } });
-    root.querySelectorAll('.card').forEach(e => { if(!e.textContent.trim() && !e.querySelector('img,input,svg,canvas')) e.remove(); });
+    root.querySelectorAll('.card').forEach(e => { if(!e.id && !e.textContent.trim() && !e.querySelector('img,input,svg,canvas')) e.remove(); });
   }
   const safe = r => { try{ scrub(r); }catch(e){ console.error(e); } };
   const r0 = render; render = function(){ const out = r0.apply(this, arguments); safe(document.getElementById('main')); return out; };
@@ -13788,11 +13789,11 @@ body.authon #wm{display:none}
       <div class="row2">${field('Quantité *', '<input name="qty" type="number" min="1" step="1" value="1" required inputmode="numeric">')}${field('Nom du client', '<input name="client" autocomplete="off" maxlength="80">')}</div>
       ${field('Numéro WhatsApp', '<input name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="08…">')}${field('Adresse', '<textarea name="addr" rows="2" placeholder="Ville, commune, quartier, avenue, repère"></textarea>')}
       <div class="chips" id="rpD" role="group" aria-label="Jour de livraison" style="margin-bottom:12px">${DAYS().map(([d, l], i) => `<button type="button" class="chip${i ? '' : ' on'}" data-d="${d}" aria-pressed="${!i}">${l}</button>`).join('')}</div>
-      <div class="card rpL" id="rpL"></div><button class="btn primary block" id="rpGo">Enregistrer la commande</button><button type="button" class="btn block" id="rpMore" style="margin-top:8px">Plus de choix : crédit, agence, plusieurs produits</button></form>`);
+      <div class="rpL" id="rpL"></div><button class="btn primary block" id="rpGo">Enregistrer la commande</button><button type="button" class="btn block" id="rpMore" style="margin-top:8px">Plus de choix : crédit, agence, plusieurs produits</button></form>`);
     const f = $('#rpf'), E = f.elements; let date = today(), hand = '', pic = {}, extra = [], time = '';
     const items = () => [{pid:E.pid.value, qty:Math.max(1, Math.round(num(E.qty.value)) || 1)}, ...extra];
     const show = () => { pic = pick(E.addr.value, E.phone.value, items()); const id = hand || pic.liv, w = C.townWarn(E.addr.value, id, false), T = {}; items().forEach(x => { const p = prod(x.pid); if(p) T[p.cur] = (T[p.cur] || 0) + x.qty * num(x.price != null ? x.price : p.sell); });
-      $('#rpL').innerHTML = `<div class="dl strong"><span>Total</span><span class="num">${Object.entries(T).map(([c, v]) => amt(v, c)).join(' + ')}</span></div>${extra.length ? `<p class="note">Avec : ${extra.map(x => esc(pname(x.pid)) + ' × ' + x.qty).join(', ')}</p>` : ''}<label class="f" style="margin:8px 0 0"><span>Livreur${hand ? '' : id ? ' (choisi pour vous)' : ' *'}</span><select id="rpLiv"><option value="">Choisir…</option>${cities().map(c => `<optgroup label="${esc(c)}">${S.livreurs.filter(l => (l.city || 'Sans ville') === c).map(l => `<option value="${esc(l.id)}"${l.id === id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>${!hand && pic.why ? `<p class="note" style="margin-top:4px">${esc(pic.why)}</p>` : ''}${w ? `<p class="cfW" style="margin:8px 0 0">${esc(w)}</p>` : ''}`;
+      const Z = $('#rpL'); if(!Z) return; Z.className = 'card rpL'; Z.innerHTML = `<div class="dl strong"><span>Total</span><span class="num">${Object.entries(T).map(([c, v]) => amt(v, c)).join(' + ')}</span></div>${extra.length ? `<p class="note">Avec : ${extra.map(x => esc(pname(x.pid)) + ' × ' + x.qty).join(', ')}</p>` : ''}<label class="f" style="margin:8px 0 0"><span>Livreur${hand ? '' : id ? ' (choisi pour vous)' : ' *'}</span><select id="rpLiv"><option value="">Choisir…</option>${cities().map(c => `<optgroup label="${esc(c)}">${S.livreurs.filter(l => (l.city || 'Sans ville') === c).map(l => `<option value="${esc(l.id)}"${l.id === id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>${!hand && pic.why ? `<p class="note" style="margin-top:4px">${esc(pic.why)}</p>` : ''}${w ? `<p class="cfW" style="margin:8px 0 0">${esc(w)}</p>` : ''}`;
       $('#rpLiv').onchange = e => { hand = e.target.value; show(); }; };
     f.addEventListener('input', e => { if(['addr', 'phone', 'qty'].includes(e.target.name)) show(); }); E.pid.onchange = show;
     $('#rpD').onclick = e => { const b = e.target.closest('[data-d]'); if(!b) return; date = b.dataset.d; $('#rpD').querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); };
@@ -13804,7 +13805,7 @@ body.authon #wm{display:none}
   /* 2) Commandes écrites par les clients : accepter en un toucher */
   const shopLinkOf = (pid, ad) => new URL('commande/', location.href.split(/[?#]/)[0]).href + '#n=' + ONLINE.shop.id + (pid ? '&p=' + encodeURIComponent(pid) : '') + (ad ? '&a=' + encodeURIComponent(ad) : '');
   const iso = o => (/(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d))?\]?$/.exec(o.quand || '') || []), adOf = o => (/(?:^|· )Pub : ([^·]{1,40})/.exec(o.note || '') || ['', ''])[1].trim(), noteOf = o => String(o.note || '').replace(/(?:^|\s*· )Pub : [^·]{1,40}/, '').trim();
-  X.web = () => C.staff() && Array.isArray(WEB.list) && WEB.shop === (ONLINE.shop && ONLINE.shop.id) ? WEB.list.filter(o => ['livraison', 'confirme', 'averifier'].includes(o.status)) : [];
+  X.web = () => C.staff() && Array.isArray(WEB.list) && WEB.shop === (ONLINE.shop && ONLINE.shop.id) ? WEB.list.filter(o => ['livraison', 'confirme', 'averifier'].includes(o.status) && !S.moves.some(m => m.web === o.id)) : [];
   X.load = () => { loadWeb(true).then(() => { if(C.shown()) C.paint(); }).catch(() => {}); };
   const lw = loadWeb; loadWeb = async function(){ const id = ONLINE.shop && ONLINE.shop.id; if(WEB.shop !== id){ WEB.shop = id; WEB.list = null; WEB.t = 0; } return lw.apply(this, arguments); };
   const addrOf = o => { const c = o.client || {}, a = [c.a, c.q].filter(Boolean).join(', '); return c.v && !flat(a).includes(flat(c.v)) ? [a, c.v].filter(Boolean).join(', ') : a; };
@@ -13858,6 +13859,35 @@ body.authon #wm{display:none}
   const css = document.createElement('style'); css.textContent = `.rpB{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.rpN{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--brand);color:var(--brand-ink,#fff);font-size:12.5px;margin-left:4px}
 .rpP{margin-bottom:12px}.rpP summary{font-weight:650;color:var(--brand);min-height:40px;display:flex;align-items:center;cursor:pointer}.rpP textarea{width:100%}.rpL{margin-bottom:12px}.rpU{font-size:13px;overflow-wrap:anywhere;padding:11px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px;user-select:all}
 .nxB{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-bottom:8px}.nxB i{display:block;height:100%;background:var(--brand);transition:width .25s}.nxT{font-size:20px;margin:0 0 10px}`; document.head.appendChild(css);
+})();
+
+/* ---------- Garde-fou : la copie du téléphone abîmée ou en retard n'efface jamais rien en ligne ----------
+   Une ligne absente du téléphone n'est supprimée en ligne que si quelqu'un l'a vraiment supprimée ici.
+   Sinon (mémoire pleine, copie abîmée, application ouverte deux fois), elle est relue depuis le serveur. */
+(() => {
+  if(typeof openShop !== 'function' || typeof saveMeta !== 'function' || typeof applyRow !== 'function') return;
+  const DEL = k => (k || KEY) + '_del', read = k => { try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(_){ return null; } };
+  const ids = s => { const o = new Set(); for(const [kind, arr] of KINDS) for(const x of (s && s[arr]) || []) if(x && x.id != null) o.add(kind + ':' + x.id); return o; };
+  const missing = (s, h) => { const o = ids(s); return Object.keys(h || {}).filter(k => h[k] !== 'x' && !o.has(k)); };
+  const mine = () => ONLINE.shop && ONLINE.role !== 'livreur' && KEY === 'stock_online_' + ONLINE.shop.id;
+  /* Avant d'ouvrir : la copie du téléphone correspond-elle à ce que le serveur connaît ? */
+  function repair(id, role){ const k = 'stock_online_' + id, m = read(k + '_sync'); if(!m || !m.h) return; const raw = localStorage.getItem(k), s = read(k);
+    if(!s || typeof s !== 'object'){ if(raw) localStorage.removeItem(k); localStorage.removeItem(k + '_sync'); localStorage.removeItem(DEL(k)); return; }
+    if(role === 'livreur') return; const ok = new Set(read(DEL(k)) || []), lost = missing(s, m.h).filter(x => !ok.has(x)); if(!lost.length) return;
+    lost.forEach(x => { delete m.h[x]; }); m.last = null; localStorage.setItem(k + '_sync', JSON.stringify(m)); }
+  const o0 = openShop; openShop = function(shop){ if(shop && shop.id) try{ repair(shop.id, shop.role); }catch(e){ console.error(e); } return o0.apply(this, arguments); };
+  /* Ce que la personne supprime est noté avant l'enregistrement */
+  let last = ''; const noteDel = () => { if(!mine()) return; const L = missing(S, META.h), t = L.length ? JSON.stringify(L) : ''; if(t && KEY + t === last) return; try{ t ? localStorage.setItem(DEL(), t) : localStorage.removeItem(DEL()); last = KEY + t; }catch(_){} };
+  /* L'application ouverte deux fois sur le même téléphone : on repart de la copie de l'autre, plus ce qui a été fait ici */
+  let other = false;
+  function adopt(keep){ other = false; if(!mine()) return 0; const m = read(KEY + '_sync'), s = read(KEY); if(!m || !m.h || !s) return 0; repair(ONLINE.shop.id, ONLINE.role); const work = computeDirty(), was = S.settings; S = load(); META = loadMeta(); if(keep) S.settings = was;
+    for(const x of work){ const a = S[ARR[x.kind]], i = a.findIndex(y => String(y.id) === x.id); if(x.deleted){ if(i >= 0) a.splice(i, 1); } else if(i >= 0) a[i] = x.data; else a.push(x.data); } return work.length; }
+  window.addEventListener('storage', e => { if(e.key !== KEY || !e.newValue || !mine()) return; other = true; setTimeout(function go(){ if(!other) return; if(!$('#ov').hidden) return setTimeout(go, 1500); try{ if(adopt()) rawSave(); render(); scheduleSync(300); }catch(x){ console.error(x); } }, 400); });
+  const s0 = save; save = function(){ try{ if(other) adopt(true); noteDel(); }catch(e){ console.error(e); } return s0.apply(this, arguments); };
+  /* Le repère de lecture n'avance sur le téléphone que si les données y sont vraiment */
+  let fresh = false, failAt = 0; const a0 = applyRow; applyRow = function(){ const r = a0.apply(this, arguments); if(r) fresh = true; return r; };
+  const m0 = saveMeta; saveMeta = function(){ if(fresh && ONLINE.shop && (storageOK || Date.now() - failAt > 3e5)){ rawSave(); if(storageOK) fresh = false; else failAt = Date.now(); } if(!storageOK) return; return m0.apply(this, arguments); };
+  window.__garde = {repair, adopt};
 })();
 </script>
 </body>

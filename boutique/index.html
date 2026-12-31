@@ -142,7 +142,8 @@ async function boot(){
     const {data, error} = await sb.rpc('public_catalog', {p_shop: shopId});
     if(error) throw error;
     if(!data){ $('#app').innerHTML = '<div class="empty"><b>Boutique indisponible</b><br>Cette boutique n\'est pas encore ouverte en ligne. Contactez le vendeur.</div>'; return; }
-    SHOP = data.shop; PRODS = data.products || [];
+    SHOP = data.shop; if(SHOP.lc) SHOP.lc = String(SHOP.lc).replace(/[<>"'&]/g, '').slice(0, 8);
+    PRODS = (data.products || []).filter(p => /^[\w:.-]{1,80}$/.test(p.id)).map(p => Object.assign({}, p, {photo:/^(https:\/\/|data:image\/)[^\s"'<>()\\]*$/.test(p.photo || '') ? p.photo : ''}));
   }catch(e){ $('#app').innerHTML = '<div class="empty"><b>Connexion impossible</b><br>Vérifiez votre internet puis rechargez la page.</div>'; return; }
   const c = SHOP.color || '#0F766E', [r,g,b] = hexRgb(c), ds = document.documentElement.style;
   ds.setProperty('--brand', c); ds.setProperty('--brand-rgb', `${r},${g},${b}`); document.querySelector('meta[name=theme-color]').content = c;
