@@ -6243,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '8f3e2b55a6';
+const APP_BUILD = '23eefee6ac';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13417,11 +13417,11 @@ body.authon #wm{display:none}
     }catch(_){}
     going = false; location.href = MK; };
   try{ if(typeof ACT_PERM !== 'undefined') delete ACT_PERM.mkopen; }catch(_){}
-  let back = location.hash === '#plus'; if(back) try{ history.replaceState(null, '', location.pathname + location.search); }catch(_){}
+  const HASH = {'#plus':'plus', '#reglages':'reglages', '#perso':'perso'}; let back = HASH[location.hash] || ''; if(back) try{ history.replaceState(null, '', location.pathname + location.search); }catch(_){}
   window.addEventListener('pageshow', () => { going = false; });
   const r0 = render;
   render = function(){
-    if(back && ONLINE.shop){ back = false; if(mkOk()) view = 'plus'; } // retour depuis le module
+    if(back && ONLINE.shop){ const to = back; back = ''; if(mkOk()) view = to; } // retour depuis le module
     const out = r0.apply(this, arguments);
     try{ if(!mkOk()) return out; const M = document.getElementById('main'), N = document.getElementById('nav');
       if(N && !N.querySelector('.mkNav')){ const p = N.querySelector('[data-a="nav:plus"]'), h = `<button class="mkNav" data-a="mkopen">${ICO}<span>Marketing</span></button>`; if(p) p.insertAdjacentHTML('beforebegin', h); }
@@ -13505,8 +13505,17 @@ body.authon #wm{display:none}
   let last = '';
   const put = () => { try{ if(typeof ONLINE === 'undefined' || !ONLINE.shop || !S || !S.settings) return; const st = S.settings, v = {}; for(const k of V){ const x = H.style.getPropertyValue(k).trim(); if(x) v[k] = x; }
       const w = document.querySelector('#wm b'), w2 = document.querySelector('#wm span'), P = persoGet(), n = st.shop || ONLINE.shop.name || '';
-      const s = JSON.stringify({s:ONLINE.shop.id, c:H.className, t:H.dataset.theme, v, n, i:initials(n), l:st.logo && String(st.logo).length < 300000 ? st.logo : '', z:P.zoom || '', w:w ? [w.textContent, w2 ? w2.textContent : ''] : null});
+      const s = JSON.stringify({s:ONLINE.shop.id, c:H.className, t:H.dataset.theme, v, n, i:initials(n), l:st.logo && String(st.logo).length < 300000 ? st.logo : '', b:{color:st.color || '', grad:st.grad || '', font:st.font || ''}, z:P.zoom || '', w:w ? [w.textContent, w2 ? w2.textContent : ''] : null});
       if(s !== last){ localStorage.setItem('stock_look', s); last = s; } }catch(_){ } };
+  // Police choisie sur ce téléphone (réglage « Apparence » de Marketing) ; sinon celle de la boutique
+  const f0 = applyFont; applyFont = function(){ const k = persoGet().font, st = S && S.settings; if(!k || !st || !FONTS.some(x => x[0] === k)) return f0.apply(this, arguments); const o = st.font; st.font = k; try{ return f0.apply(this, arguments); } finally { if(o === undefined) delete st.font; else st.font = o; } };
+  const sf0 = A.setfont; if(sf0) A.setfont = function(){ const P = persoGet(); if(P.font){ delete P.font; persoSet(P); } return sf0.apply(this, arguments); };
+  const rp0 = A.preset_perso; if(rp0) A.preset_perso = async function(){ await rp0.apply(this, arguments); applyFont(); };
+  try{ if(S && S.settings) applyFont(); }catch(_){}
+  // Apparence changée dans Marketing pendant que cette page attendait : on la reprend tout de suite
+  const again = () => { try{ applyStyle(); applyTheme(); window.fxApply && window.fxApply(); applyZoom(); applyFont(); if(ONLINE.shop && document.activeElement === document.body) render(); }catch(_){ } };
+  window.addEventListener('pageshow', e => { if(e.persisted) again(); });
+  window.addEventListener('storage', e => { if(['stock_perso', 'stock_style', 'stock_theme', 'stock_glow', 'stock_tod'].includes(e.key)) again(); });
   let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(put, 60); };
   const r0 = render; render = function(){ const out = r0.apply(this, arguments); soon(); return out; };
   const a0 = A.mkopen; if(a0) A.mkopen = function(){ put(); return a0.apply(this, arguments); };
