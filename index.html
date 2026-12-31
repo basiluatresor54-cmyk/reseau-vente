@@ -6243,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '23eefee6ac';
+const APP_BUILD = '379cb23b6d';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13408,7 +13408,9 @@ body.authon #wm{display:none}
   A.mkopen = async () => { if(going) return;
     if(!mkOk()){ toast('Réservé au propriétaire et au gérant.'); return; }
     going = true; toast('Ouverture de BASILUA Marketing…');
-    try{ syncNow(); }catch(_){}
+    // Une vente faite à l'instant part d'abord : Marketing la trouve dès l'ouverture. Quatre secondes au plus, jamais bloqué sans réseau.
+    try{ const left = () => shopWritable() ? computeDirty().length : 0, end = Date.now() + 4000; clearTimeout(SYNC.t);
+      while(navigator.onLine !== false && Date.now() < end){ if(SYNC.busy){ await new Promise(r => setTimeout(r, 120)); continue; } if(!left()) break; await Promise.race([syncNow(), new Promise(r => setTimeout(r, end - Date.now()))]); if(SYNC.state === 'error' || SYNC.state === 'offline') break; } }catch(_){}
     // Appareil pas encore à jour : l'ancien fichier hors connexion ouvrirait Stock à la place du module. On attend le nouveau.
     try{ const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
       if(reg && navigator.onLine !== false){
@@ -13436,6 +13438,8 @@ body.authon #wm{display:none}
 (() => {
   if(typeof ONLINE === 'undefined') return;
   const tail = k => String(k || '').replace(/\D/g, '').slice(-9), slot = () => KEY + '_mkout';
+  // Vente envoyée : Marketing, s'il est ouvert dans un autre onglet de cet appareil, la lit aussitôt
+  const pd0 = pushDirty; pushDirty = async function(){ let had = 0; try{ had = computeDirty().length; }catch(_){} const r = await pd0.apply(this, arguments); if(had) try{ localStorage.setItem('mk_ping', String(Date.now())); }catch(_){} return r; };
   let set = null, of = '', at = 0;
   const cached = () => { if(!ONLINE.shop) return new Set(); if(of !== ONLINE.shop.id){ of = ONLINE.shop.id; at = 0; try{ set = new Set(JSON.parse(localStorage.getItem(slot()) || '[]')); }catch(_){ set = new Set(); } } return set; };
   // Un refus noté dans le module compte aussi dans le message groupé et les relances
