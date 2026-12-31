@@ -6243,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'be1c2b8120';
+const APP_BUILD = '1a2b17d198';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13690,7 +13690,7 @@ body.authon #wm{display:none}
   let tab = 'todo';
   const rank = m => { const c = cf(m); return c.s === 'stop' ? 0 : !c.s ? 1 : c.s === 'nr' ? 2 : 3; }, at = m => (m.ddate || m.date) + (m.dtime || '99');
   const lists = () => { const O = orders(); return {todo:O.filter(todo).sort((a, b) => rank(a) - rank(b) || at(a).localeCompare(at(b))), ok:O.filter(m => cf(m).s === 'ok').sort((a, b) => at(a).localeCompare(at(b)))}; };
-  const avis = () => Object.values(LN).filter(x => x.r).sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  const avis = () => Object.values(LN).filter(x => x && x.r && find(x.m)).sort((a, b) => String(b.t).localeCompare(String(a.t)));
   function body(){ const L = lists(), V = avis(), tabs = [['todo', 'À confirmer', L.todo.length], ['ok', 'Confirmées', L.ok.length], ['avis', 'Avis', V.length]];
     const empty = {todo:['Tout est confirmé', 'Les nouvelles commandes arriveront ici.'], ok:['Aucune commande confirmée', 'Envoyez le lien, ou notez la réponse du client.'], avis:['Pas encore d’avis', 'Le client peut donner son avis sur la même page, après la livraison.']}[tab];
     const html = tab === 'avis' ? (V.length ? `<div class="card" style="margin-bottom:10px"><b class="num" style="font-size:22px">${(V.reduce((t, x) => t + x.r, 0) / V.length).toFixed(1).replace('.', ',')} sur 5</b><div class="note">${V.length} avis</div></div><div class="list">${V.slice(0, 60).map(x => { const m = find(x.m); return `<div class="it"><div class="m"><div class="t">${x.r} sur 5 · ${esc(m ? m.client || 'Client' : 'Client')}</div>${x.x ? `<div class="d" style="white-space:normal">${esc(x.x)}</div>` : ''}<div class="d">${m ? esc(pname(m.pid)) + ' · ' : ''}${x.p ? 'Accord donné pour le montrer' : 'À garder pour vous'}</div></div></div>`; }).join('')}</div>` : '') : L[tab].slice(0, 60).map(card).join('') + (L[tab].length > 60 ? `<p class="note">Et ${L[tab].length - 60} autres, après celles-ci.</p>` : '');
