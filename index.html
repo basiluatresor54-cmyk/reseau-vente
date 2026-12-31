@@ -6243,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '379cb23b6d';
+const APP_BUILD = '7a170621ce';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13421,6 +13421,14 @@ body.authon #wm{display:none}
   try{ if(typeof ACT_PERM !== 'undefined') delete ACT_PERM.mkopen; }catch(_){}
   const HASH = {'#plus':'plus', '#reglages':'reglages', '#perso':'perso'}; let back = HASH[location.hash] || ''; if(back) try{ history.replaceState(null, '', location.pathname + location.search); }catch(_){}
   window.addEventListener('pageshow', () => { going = false; });
+  // WhatsApp d'envoi choisi dans Marketing sur ce téléphone Android : les boutons WhatsApp d'ici ouvrent la même application. Sans choix, rien ne change.
+  const PK = {wa:'com.whatsapp', w4b:'com.whatsapp.w4b'};
+  const toApp = href => { try{ if(!/Android/i.test(navigator.userAgent) || !mkOk()) return ''; const app = JSON.parse(localStorage.getItem('mk_sender') || '{}').app; if(!Object.prototype.hasOwnProperty.call(PK, app)) return '';
+    const u = new URL(href, location.href), n = u.pathname.slice(1); if(u.hostname !== 'wa.me' || !/^\+?\d*$/.test(n)) return ''; const x = u.searchParams.get('text') || '';
+    return 'intent://send?' + [n && 'phone=' + n.replace('+', ''), x && 'text=' + encodeURIComponent(x)].filter(Boolean).join('&') + '#Intent;scheme=whatsapp;package=' + PK[app] + ';end'; }catch(_){ return ''; } };
+  const goApp = href => { const a = document.createElement('a'); a.href = href; a.dataset.mkwa = '1'; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };
+  const wo = window.open; window.open = function(u){ const x = typeof u === 'string' || u instanceof URL ? toApp(String(u)) : ''; if(x){ goApp(x); return null; } return wo.apply(window, arguments); };
+  window.addEventListener('click', e => { if(e.defaultPrevented) return; const a = e.target && e.target.closest && e.target.closest('a[href*="wa.me/"]'); if(!a) return; const x = toApp(a.href); if(x){ e.preventDefault(); goApp(x); } });
   const r0 = render;
   render = function(){
     if(back && ONLINE.shop){ const to = back; back = ''; if(mkOk()) view = to; } // retour depuis le module
@@ -13509,7 +13517,7 @@ body.authon #wm{display:none}
   let last = '';
   const put = () => { try{ if(typeof ONLINE === 'undefined' || !ONLINE.shop || !S || !S.settings) return; const st = S.settings, v = {}; for(const k of V){ const x = H.style.getPropertyValue(k).trim(); if(x) v[k] = x; }
       const w = document.querySelector('#wm b'), w2 = document.querySelector('#wm span'), P = persoGet(), n = st.shop || ONLINE.shop.name || '';
-      const s = JSON.stringify({s:ONLINE.shop.id, c:H.className, t:H.dataset.theme, v, n, i:initials(n), l:st.logo && String(st.logo).length < 300000 ? st.logo : '', b:{color:st.color || '', grad:st.grad || '', font:st.font || ''}, z:P.zoom || '', w:w ? [w.textContent, w2 ? w2.textContent : ''] : null});
+      const s = JSON.stringify({s:ONLINE.shop.id, c:H.className, t:H.dataset.theme, v, n, i:initials(n), l:st.logo && String(st.logo).length < 300000 ? st.logo : '', b:{color:st.color || '', grad:st.grad || '', font:st.font || ''}, z:P.zoom || '', p:['proprietaire', 'gerant'].includes(ONLINE.role) && st.wa ? '+' + phoneNorm(st.wa) : '', w:w ? [w.textContent, w2 ? w2.textContent : ''] : null});
       if(s !== last){ localStorage.setItem('stock_look', s); last = s; } }catch(_){ } };
   // Police choisie sur ce téléphone (réglage « Apparence » de Marketing) ; sinon celle de la boutique
   const f0 = applyFont; applyFont = function(){ const k = persoGet().font, st = S && S.settings; if(!k || !st || !FONTS.some(x => x[0] === k)) return f0.apply(this, arguments); const o = st.font; st.font = k; try{ return f0.apply(this, arguments); } finally { if(o === undefined) delete st.font; else st.font = o; } };

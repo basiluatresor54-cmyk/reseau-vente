@@ -1,8 +1,8 @@
 2:"$Sreact.fragment"
 3:"/reseau-vente/marketing/_next/static/chunks/3auo7pahe-fnb.js"
 4:"/reseau-vente/marketing/_next/static/chunks/296vvkefglh-4.js"
-5:"/reseau-vente/marketing/_next/static/chunks/0ewfj-opajspc.js"
-6:"/reseau-vente/marketing/_next/static/chunks/03b_wn_l6l-ct.js"
+5:"/reseau-vente/marketing/_next/static/chunks/13uxywaje5dnp.js"
+6:"/reseau-vente/marketing/_next/static/chunks/0mgztw_yvc2tn.js"
 7:"/reseau-vente/marketing/_next/static/chunks/0-rq_xhftatft.js"
 8:"/reseau-vente/marketing/_next/static/chunks/2kh2cqjcl9265.js"
 9:"/reseau-vente/marketing/_next/static/chunks/34q821wjc3kz4.js"
@@ -10,7 +10,7 @@ a:I[39756,["$3","$4","$5","$6","$7","$8","$9"],"default"]
 b:I[37457,["$3","$4","$5","$6","$7","$8","$9"],"default"]
 12:I[47257,["$3","$4","$5","$6","$7","$8","$9"],"ClientPageRoot"]
 13:"/reseau-vente/marketing/_next/static/chunks/2neg1nm6pn3h6.js"
-14:"/reseau-vente/marketing/_next/static/chunks/3f9rfierg2_ir.js"
+14:"/reseau-vente/marketing/_next/static/chunks/1d7euu9me6aa5.js"
 15:I[44867,["$3","$4","$5","$6","$7","$8","$9","$13","$14"],"SmartScreen"]
 18:I[97367,["$3","$4","$5","$6","$7","$8","$9"],"OutletBoundary"]
 19:"$Sreact.suspense"
@@ -22,10 +22,10 @@ b:I[37457,["$3","$4","$5","$6","$7","$8","$9"],"default"]
 d:X
 d:C
 e:X
-11:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$2","c",{"children":[["$","$L12",null,{"Component":"$15","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@16","$@17"]}}],[["$","script","script-0",{"src":"/reseau-vente/marketing/_next/static/chunks/2neg1nm6pn3h6.js","async":true}],["$","script","script-1",{"src":"/reseau-vente/marketing/_next/static/chunks/3f9rfierg2_ir.js","async":true}]],["$","$L18",null,{"children":["$","$19",null,{"name":"Next.MetadataOutlet","children":"$@1a"}]}]]}],"p":"$@1b","v":null,"s":"$e"}}]]
+11:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$2","c",{"children":[["$","$L12",null,{"Component":"$15","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@16","$@17"]}}],[["$","script","script-0",{"src":"/reseau-vente/marketing/_next/static/chunks/2neg1nm6pn3h6.js","async":true}],["$","script","script-1",{"src":"/reseau-vente/marketing/_next/static/chunks/1d7euu9me6aa5.js","async":true}]],["$","$L18",null,{"children":["$","$19",null,{"name":"Next.MetadataOutlet","children":"$@1a"}]}]]}],"p":"$@1b","v":null,"s":"$e"}}]]
 f:[["children",{"s":"smart","h":96,"d":{"r":["$","$2","c",{"children":[null,["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}]}]]}],"p":"$@10","v":"$d","s":"$e"},"c":"$Q11"}]]
 1:[["children",{"s":"campagnes","h":64,"d":{"r":["$","$2","c",{"children":[null,["$","$La",null,{"parallelRouterKey":"children","template":["$","$Lb",null,{}]}]]}],"p":"$@c","v":"$d","s":"$e"},"c":"$Qf"}]]
-0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#0b1a3c"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$19",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"BASILUA Marketing"}],["$","meta","1",{"name":"description","content":"Transformez vos contacts WhatsApp en clients."}],["$","meta","2",{"name":"application-name","content":"BASILUA Marketing"}],["$","meta","3",{"name":"publisher","content":"BASILUA TECH"}],["$","meta","4",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","5",{"name":"apple-mobile-web-app-title","content":"BASILUA Mkt"}],["$","meta","6",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","link","7",{"rel":"icon","href":"/reseau-vente/marketing/icon.svg?icon.0kcympz6d61wi.svg","sizes":"any","type":"image/svg+xml"}],["$","$L20","8",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@21","v":null,"s":"$e"}},"u":"$@22","b":"YOeGfGgFayCl4LMKrqOK9"}
+0:{"t":{"t":{"s":"","h":16,"c":"$Q1"},"h":{"r":["$","$2","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#0b1a3c"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$19",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"BASILUA Marketing"}],["$","meta","1",{"name":"description","content":"Transformez vos contacts WhatsApp en clients."}],["$","meta","2",{"name":"application-name","content":"BASILUA Marketing"}],["$","meta","3",{"name":"publisher","content":"BASILUA TECH"}],["$","meta","4",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","5",{"name":"apple-mobile-web-app-title","content":"BASILUA Mkt"}],["$","meta","6",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","link","7",{"rel":"icon","href":"/reseau-vente/marketing/icon.svg?icon.0kcympz6d61wi.svg","sizes":"any","type":"image/svg+xml"}],["$","$L20","8",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@21","v":null,"s":"$e"}},"u":"$@22","b":"UHjavEYbCs0mdzm0RWVnC"}
 16:{}
 17:"$11:0:1:d:r:props:children:0:props:serverProvidedParams:params"
 1a:null
