@@ -5886,6 +5886,8 @@ async function afterLogin(){
     authShell(`<p class="auth-msg">${esc(authErr(err))}</p><button class="btn primary block" id="retry">Réessayer</button><button class="btn block" style="margin-top:8px" id="lo">Se déconnecter</button>`);
     $('#retry').onclick = afterLogin; $('#lo').onclick = logout; return;
   }
+  // Boutique ouverte la dernière fois par cette personne, dont elle ne fait plus partie
+  try{ const last = JSON.parse(localStorage.getItem(LAST_KEY + '_' + session.user.id) || 'null'); if(last && last.shop && last.shop.id && !ONLINE.shops.some(s => s.id === last.shop.id)){ forgetShop(last.shop.id); localStorage.removeItem(LAST_KEY + '_' + session.user.id); } }catch(_){}
   if(!ONLINE.shops.length){
     try{ const u = await sb.auth.getUser(); if(u.error || !u.data || !u.data.user){ await sb.auth.signOut(); return showAuth(joinGet() ? 'signup' : 'login', "Ce compte n'existe plus. Créez un nouveau compte."); } }catch(_){}
     return joinGet() ? showNoShop() : showCreateShop();
@@ -5915,7 +5917,7 @@ async function bgLogin(){
     const cur = list.find(s => s.id === ONLINE.shop.id);
     const busy = () => !!(document.getElementById('ov') && !document.getElementById('ov').hidden);
     if(!cur){ // retiré de cette boutique entre-temps
-      const go = () => { if(busy()) return setTimeout(go, 3000); const gone = ONLINE.shop && ONLINE.shop.id; ONLINE.shop = null; try{ localStorage.removeItem(LAST_KEY); if(ONLINE.user) localStorage.removeItem(LAST_KEY + '_' + ONLINE.user.id); }catch(_){} afterLogin(); }; return go(); }
+      const go = () => { if(busy()) return setTimeout(go, 3000); const gone = ONLINE.shop && ONLINE.shop.id; ONLINE.shop = null; S = defaults(); forgetShop(gone); try{ localStorage.removeItem(LAST_KEY); if(ONLINE.user) localStorage.removeItem(LAST_KEY + '_' + ONLINE.user.id); }catch(_){} afterLogin(); }; return go(); }
     if(cur.role !== ONLINE.role || cj(cur.perms || null) !== cj(ONLINE.perms || null)){
       const go = () => { if(busy()) return setTimeout(go, 3000); if(ONLINE.shop && ONLINE.shop.id === cur.id) openShop(cur); }; return go(); }
     Object.assign(ONLINE.shop, {name:cur.name, status:cur.status, paid_until:cur.paid_until, plan:cur.plan, my_name:cur.my_name, livreur_id:cur.livreur_id});
@@ -6002,6 +6004,7 @@ function openShop(shop){
     if(ONLINE.role === 'livreur' && META.role && META.role !== 'livreur'){ for(const [, arr] of KINDS) if(Array.isArray(S[arr])) S[arr] = []; META.h = {}; }
     META.last = null; META.role = ONLINE.role; META.full = 2; saveMeta();
   }
+  if(maskOn()) try{ stripLocal(); }catch(e){ console.error(e); }
   rawSave();
   try{ localStorage.setItem(LAST_KEY, JSON.stringify({user:ONLINE.user && ONLINE.user.id, shop})); if(ONLINE.user) localStorage.setItem(LAST_KEY + '_' + ONLINE.user.id, JSON.stringify({user:ONLINE.user.id, shop})); }catch(_){}
   hideAuth(); closeSheet(); view = ONLINE.role === 'livreur' ? 'moi' : 'home'; render();
@@ -6035,6 +6038,7 @@ function stampNew(){
 }
 save = function(){
   try{ stampNew(); }catch(_){}
+  try{ stripNew(); }catch(_){}
   rawSave();
   if(!sb || !ONLINE.shop) return;
   scheduleSync();
@@ -6138,6 +6142,7 @@ function loadMeta(){ try{ const m = JSON.parse(localStorage.getItem(KEY + '_sync
 function saveMeta(){ try{ localStorage.setItem(KEY + '_sync', JSON.stringify(META)); }catch(_){} }
 function shopWritable(){ const si = subInfo(ONLINE.shop); return !!ONLINE.shop && (!si || si.cls !== 'bad') && ['proprietaire','gerant','vendeur'].includes(ONLINE.role); }
 function computeDirty(){
+  stripNew();
   const out = [], seen = new Set();
   for(const [kind, arr] of KINDS) for(const it of S[arr] || []){
     if(!it || it.id == null) continue;
@@ -6150,11 +6155,46 @@ function computeDirty(){
   }
   return out;
 }
+/* ---------- Prix d'achat, coûts et commissions : retirés par le serveur selon le rôle ----------
+   Qui voit tout (patron, gérant avec « Voir le bénéfice ») lit et écrit comme avant. Les autres passent par items_feed / items_push :
+   le serveur ne leur envoie jamais ces champs, garde ceux qui existent et calcule ceux des nouvelles ventes. */
+const costLvl = s => { s = s || ONLINE.shop; if(!s) return 'cm'; const r = s === ONLINE.shop ? ONLINE.role : s.role, p = s === ONLINE.shop ? ONLINE.perms : s.perms, can = k => p && typeof p[k] === 'boolean' ? p[k] : true;
+  if(r === 'proprietaire') return 'cm'; if(r === 'livreur') return 'liv'; if(r !== 'gerant') return '0'; const c = can('benefice'); return c ? 'cm' : can('argent') ? 'm' : '0'; };
+const MASK = {srv:(() => { try{ return localStorage.getItem('stock_couts') === '1' ? true : null; }catch(_){ return null; } })()};
+const maskSet = v => { MASK.srv = v; try{ v ? localStorage.setItem('stock_couts', '1') : localStorage.removeItem('stock_couts'); }catch(_){} };
+const maskOn = s => MASK.srv === true && costLvl(s) !== 'cm';
+const COST_K = ['buy','cost','costU','supAmt','supCur','shipAmt','shipCur','dutyAmt','dutyCur','extraAmt','extraCur'], COMM_K = ['comm','commMode','commCity','commU'], PAY_K = ['pay','pct','salary'];
+const secretK = (kind, l) => l === 'cm' ? [] : l === 'm' || l === 'liv' ? COST_K : COST_K.concat(kind === 'livreur' ? PAY_K : COMM_K);
+const hiddenT = (t, l) => l !== 'cm' && (['retrait','bankout'].includes(t) || (l === '0' && ['depense','paiecomm'].includes(t)));
+const stripNew = () => { if(!maskOn()) return; const l = costLvl(); for(const [kind, arr] of KINDS){ const K = secretK(kind, l); for(const it of S[arr] || []) if(it) for(const k of K) if(k in it) delete it[k]; } };
+// Personne retirée d'une boutique : sa copie quitte aussi le téléphone (ventes, clients, coûts).
+function forgetShop(id){ if(!id) return; try{ for(const x of ['', '_sync', '_mkout']) localStorage.removeItem('stock_online_' + id + x); for(const k of ['stock_livq_', 'stock_nt_seen_', 'stock_nt_hide_', 'stock_ln_seen_']) localStorage.removeItem(k + id); Promise.resolve(window.mkForget && window.mkForget(id)).catch(() => {}); }catch(_){} }
+// Copie du téléphone nettoyée : même un ancien coût gardé avant cette version disparaît. Un travail pas encore envoyé reste à envoyer.
+function stripLocal(){
+  const l = costLvl(); if(l === 'cm') return false; const dirty = new Set(computeDirty().map(x => x.key)); let ch = false;
+  for(const [kind, arr] of KINDS){ const K = secretK(kind, l); if(!Array.isArray(S[arr])) continue;
+    S[arr] = S[arr].filter(it => { if(!it) return false; const key = kind + ':' + it.id;
+      if(kind === 'move' && hiddenT(it.type, l)){ delete META.h[key]; ch = true; return false; }
+      let hit = false; for(const k of K) if(k in it){ delete it[k]; hit = true; } if(hit){ ch = true; if(!dirty.has(key)) META.h[key] = fnv(cj(it)); } return true; }); }
+  if(ch){ saveMeta(); rawSave(); } return ch;
+}
+// Avant tout envoi : le serveur protège-t-il déjà les coûts ? Droits changés : tout est relu.
+async function costReady(){
+  const l = costLvl(), was = META.lvl;
+  if(l !== 'cm'){
+    if(MASK.srv === null || MASK.chk !== ONLINE.shop.id){ const {error} = await sb.rpc('items_feed', {p_shop:ONLINE.shop.id, p_since:'2999-01-01', p_limit:1}); if(error && !(error.code === 'PGRST202' || /find the function/i.test(error.message || ''))) throw error; maskSet(!error); MASK.chk = ONLINE.shop.id; }
+    if(MASK.srv && stripLocal()) render();
+  } else if(was && was !== 'cm' && MASK.srv){ META.fill = 1; saveMeta(); } // droits élargis : ce qui attend encore n'efface aucun coût en ligne
+  if(MASK.srv && was !== l){ META.last = null; META.lvl = l; saveMeta(); }
+}
+const itemsUpsert = (shop, rows) => maskOn(shop === ONLINE.shop.id ? null : (ONLINE.shops || []).find(s => s.id === shop)) || (META.fill && shop === ONLINE.shop.id) ? sb.rpc('items_push', {p_shop:shop, p_rows:rows.map(r => ({kind:r.kind, id:r.id, data:r.data, deleted:!!r.deleted}))}) : sb.from('items').upsert(rows, {onConflict:'shop_id,kind,id'});
+const itemOne = async (kind, id) => { if(!maskOn()) return sb.from('items').select('kind,id,data,deleted').eq('shop_id', ONLINE.shop.id).eq('kind', kind).eq('id', id).maybeSingle(); const {data, error} = await sb.rpc('items_feed', {p_shop:ONLINE.shop.id, p_kind:kind, p_id:String(id), p_limit:1}); return {data:(data || [])[0] || null, error}; };
+const logQ = cols => ONLINE.role === 'gerant' && maskOn() ? sb.rpc('item_log_feed', {p_shop:ONLINE.shop.id}).select(cols) : sb.from('item_log').select(cols);
 async function pushDirty(){
   const d = computeDirty(); SYNC.pending = d.length;
   for(let i = 0; i < d.length; i += 200){
     const batch = d.slice(i, i + 200);
-    const {error} = await sb.from('items').upsert(batch.map(x => ({shop_id:ONLINE.shop.id, kind:x.kind, id:x.id, data:x.data, deleted:x.deleted})), {onConflict:'shop_id,kind,id'});
+    const {error} = await itemsUpsert(ONLINE.shop.id, batch.map(x => ({shop_id:ONLINE.shop.id, kind:x.kind, id:x.id, data:x.data, deleted:x.deleted})));
     if(error && !permRefused(error)) throw error;
     if(error){ await pushOneByOne(batch); continue; }
     batch.forEach(x => META.h[x.key] = x.h); saveMeta();
@@ -6167,12 +6207,12 @@ const permRefused = e => !!e && /ne vous a pas donné|Réservé au patron ou au 
 async function pushOneByOne(batch){
   const refused = [];
   for(const x of batch){
-    const {error} = await sb.from('items').upsert([{shop_id:ONLINE.shop.id, kind:x.kind, id:x.id, data:x.data, deleted:x.deleted}], {onConflict:'shop_id,kind,id'});
+    const {error} = await itemsUpsert(ONLINE.shop.id, [{shop_id:ONLINE.shop.id, kind:x.kind, id:x.id, data:x.data, deleted:x.deleted}]);
     if(!error){ META.h[x.key] = x.h; continue; }
     if(!permRefused(error)) throw error;
     refused.push(error.message);
     const arrName = ARR[x.kind], arr = arrName && S[arrName];
-    const {data} = await sb.from('items').select('kind,id,data,deleted').eq('shop_id', ONLINE.shop.id).eq('kind', x.kind).eq('id', x.id).maybeSingle();
+    const {data} = await itemOne(x.kind, x.id);
     if(data) applyRow(data);
     else if(arr){ const i = arr.findIndex(y => String(y.id) === String(x.id)); if(i >= 0) arr.splice(i, 1); delete META.h[x.key]; }
   }
@@ -6191,8 +6231,8 @@ function applyRow(r){
 async function pull(){
   let since = META.last, changed = false;
   for(let page = 0; page < 50; page++){
-    let q = sb.from('items').select('kind,id,data,deleted,updated_at').eq('shop_id', ONLINE.shop.id).order('updated_at', {ascending:true}).limit(1000);
-    if(since) q = q.gte('updated_at', since);
+    let q; if(maskOn()) q = sb.rpc('items_feed', {p_shop:ONLINE.shop.id, p_since:since || null, p_limit:1000});
+    else { q = sb.from('items').select('kind,id,data,deleted,updated_at').eq('shop_id', ONLINE.shop.id).order('updated_at', {ascending:true}).limit(1000); if(since) q = q.gte('updated_at', since); }
     const {data, error} = await q;
     if(error) throw error;
     for(const r of data){ if(applyRow(r)) changed = true; if(!META.last || r.updated_at > META.last) META.last = r.updated_at; }
@@ -6203,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'b6035cdf45';
+const APP_BUILD = '4f2f8b60a8';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -6249,7 +6289,7 @@ async function ntFetch(){
   try{
     if(!Object.keys(JR.mem).length){ const m = await sb.from('members').select('user_id,role,display_name,phone').eq('shop_id', ONLINE.shop.id); (m.data || []).forEach(x => JR.mem[x.user_id] = x); }
     const since = new Date(Date.now() - 3 * 864e5).toISOString(), me = ONLINE.user && ONLINE.user.id;
-    let q = sb.from('item_log').select('id,item_id,kind,action,actor,at,o,n').eq('shop_id', ONLINE.shop.id).gte('at', since).order('at', {ascending:false}).limit(60);
+    let q = logQ('id,item_id,kind,action,actor,at,o,n').eq('shop_id', ONLINE.shop.id).gte('at', since).order('at', {ascending:false}).limit(60);
     const {data, error} = await q; if(error) return;
     if((data || []).some(r => r.actor && !JR.mem[r.actor])){ const m = await sb.from('members').select('user_id,role,display_name,phone').eq('shop_id', ONLINE.shop.id); (m.data || []).forEach(x => JR.mem[x.user_id] = x); }
     const rows = (data || []).filter(r => r.actor && r.actor !== me && (r.kind === 'move' ? !['plan','promesse','annonce','fid'].includes((r.n || {}).type) : true)).filter(ntVis);
@@ -6308,7 +6348,7 @@ function ntPaint(){ const b = document.getElementById('ntbell'); if(b) b.outerHT
 // Toucher une notification : écrire au client (merci, mode d'emploi, avis, pourquoi annulé, relance)
 A.ntact = async (_, el) => { const id = el.dataset.id; let m = S.moves.find(x => String(x.id) === String(id));
   if(!m){ // pas encore sur ce téléphone : on la cherche en ligne
-    try{ const {data} = await sb.from('items').select('data,deleted').eq('shop_id', ONLINE.shop.id).eq('kind', 'move').eq('id', id).maybeSingle();
+    try{ const {data} = await itemOne('move', id);
       if(data && !data.deleted && data.data){ m = Object.assign({}, data.data, {id}); if(!S.moves.some(x => String(x.id) === String(id))){ S.moves.push(m); rawSave(); } syncNow(); }
       else if(data && data.deleted){ toast('Cette commande a été supprimée'); return; }
     }catch(_){}
@@ -6367,7 +6407,8 @@ let RECON_AT = 0;
 async function livReconcile(force){
   if(ONLINE.role !== 'livreur' || (!force && Date.now() - RECON_AT < 15000) || lqGet().length) return false;
   const ids = new Set(); let from = 0;
-  for(let page = 0; page < 20; page++){
+  if(maskOn()){ const {data, error} = await sb.rpc('items_ids', {p_shop:ONLINE.shop.id}); if(error || !Array.isArray(data)) return false; data.forEach(i => ids.add(String(i))); }
+  else for(let page = 0; page < 20; page++){
     const {data, error} = await sb.from('items').select('id').eq('shop_id', ONLINE.shop.id).eq('kind', 'move').eq('deleted', false).range(from, from + 999);
     if(error) return false; data.forEach(r => ids.add(String(r.id))); if(data.length < 1000) break; from += 1000;
   }
@@ -6396,8 +6437,10 @@ async function syncNow(){
     if(ONLINE.role === 'livreur') await lqFlush();
     const idsBefore = ONLINE.role === 'livreur' ? new Set(S.moves.map(m => m.id)) : null;
     let changed = await refreshShop();
+    await costReady();
     if(shopWritable()) await pushDirty();
     if(await pull()) changed = true;
+    if(META.fill){ delete META.fill; saveMeta(); }
     if(await livReconcile()) changed = true;
     ntFetch();
     if(idsBefore){ const nw = S.moves.filter(m => m.type === 'vente' && !idsBefore.has(m.id) && (m.status === 'attente' || m.status === 'encours')); if(nw.length && idsBefore.size){ toast(`🛵 Nouvelle livraison — ${whenFull(nw[0])} : ${pname(nw[0].pid)} × ${nw[0].qty}${nw[0].client ? ' pour ' + nw[0].client : ''}${nw.length > 1 ? ' (+' + (nw.length - 1) + ' autre(s))' : ''}`); try{ navigator.vibrate && navigator.vibrate([120, 60, 120]); }catch(_){} } }
@@ -6406,6 +6449,7 @@ async function syncNow(){
     SYNC.state = SYNC.pending ? 'pending' : 'ok'; SYNC.err = ''; ONLINE.offline = false;
   }catch(e){
     SYNC.state = /fetch|network|load failed|abort|timeout|lent/i.test(String(e && e.message)) ? 'offline' : 'error';
+    if(/row-level security/i.test(String(e && e.message))) setTimeout(() => bgLogin(), 300); // droits changés entre-temps par le patron
     SYNC.err = authErr(e); SYNC.pending = shopWritable() ? computeDirty().length : 0;
   }finally{
     SYNC.busy = false; paintSync();
@@ -6535,7 +6579,7 @@ const JR_TYPE = {vente:'une vente', entree:'une entrée de stock', envoi:'un env
 async function loadJournal(){
   JR.loading = true; JR.err = '';
   const [l, m] = await Promise.all([
-    sb.from('item_log').select('id,item_id,kind,action,actor,at,o,n').eq('shop_id', ONLINE.shop.id).order('at', {ascending:false}).limit(JR.limit),
+    logQ('id,item_id,kind,action,actor,at,o,n').eq('shop_id', ONLINE.shop.id).order('at', {ascending:false}).limit(JR.limit),
     sb.from('members').select('user_id,role,display_name,phone').eq('shop_id', ONLINE.shop.id)]);
   JR.loading = false; if(l.error){ JR.err = rpcErr(l.error); JR.rows = []; } else JR.rows = l.data || [];
   JR.mem = {}; (m.data || []).forEach(x => JR.mem[x.user_id] = x);
@@ -7532,6 +7576,7 @@ const multiShops = () => (ONLINE.shops || []).filter(s => ['proprietaire', 'gera
 const multiOn = () => !!ONLINE.shop && !ONLINE.offline && ['proprietaire', 'gerant'].includes(ONLINE.role) && multiShops().length >= 2;
 async function multiItems(id){
   const out = [];
+  if(maskOn((ONLINE.shops || []).find(s => s.id === id))){ const seen = new Map(); let since = null; for(let k = 0; k < 40; k++){ const {data, error} = await sb.rpc('items_feed', {p_shop:id, p_since:since, p_limit:1000}); if(error) throw error; const n0 = seen.size; (data || []).forEach(r => seen.set(r.kind + ':' + r.id, r)); if(!data || data.length < 1000 || seen.size === n0) break; since = data[data.length - 1].updated_at; } return [...seen.values()].filter(r => !r.deleted); }
   for(let a = 0; a < 30000; a += 1000){
     const {data, error} = await sb.from('items').select('kind,id,data,deleted').eq('shop_id', id).eq('deleted', false).range(a, a + 999);
     if(error) throw error; out.push(...(data || [])); if(!data || data.length < 1000) break;
@@ -7623,7 +7668,7 @@ function transferSheet(pid){
         rows.push({shop_id:dest.id, kind:'move', id:uid(), data:null, deleted:false, _m:{ts:ts + i, type:'entree', pid:d.id, qty:r3(q), cost, date, note:'Reçu de « ' + ONLINE.shop.name + ' »' + (note ? ' · ' + note : ''), trFrom:ONLINE.shop.id}});
       });
       rows.forEach(r => { if(r._m){ r.data = Object.assign({id:r.id}, r._m); delete r._m; } });
-      const {error} = await sb.from('items').upsert(rows, {onConflict:'shop_id,kind,id'}); if(error) throw error;
+      const {error} = await itemsUpsert(dest.id, rows); if(error) throw error;
       S.moves.push(...outs); save(); closeSheet(); render(); MULTI.at = 0;
       toast(`Envoyé vers « ${dest.name} » ✅`);
     }catch(err){ btn.disabled = false; btn.textContent = 'Envoyer'; toast('Envoi impossible : ' + (authErr ? authErr(err) : 'réessayez')); }
@@ -12345,7 +12390,7 @@ body.authon #wm{display:none}
     keys.forEach(k => { const L = (S.settings.cmsg[k] || []).concat([{d, h, t:label}]); S.settings.cmsg[k] = L.slice(-8); }); save(); };
   const sentToday = (key, label) => logOf(key).some(x => x.d === today() && x.t === label);
   const recentMsg = key => logOf(key).some(x => x.d >= addDays(today(), -1));
-  const isOut = key => !!((S.settings.optout || {})[key]);
+  const isOut = key => !!((S.settings.optout || {})[key]) || !!(window.MK_OUT && window.MK_OUT(key));
   const RESP = [['ok', 'Satisfait'], ['ko', 'Pas satisfait'], ['none', 'Pas de réponse'], ['reco', 'A recommandé']];
 
   // --- Groupes automatiques de clients
@@ -12635,7 +12680,7 @@ body.authon #wm{display:none}
         <div class="card" style="margin-bottom:12px"><b>Notes privées</b><p class="note" style="margin:2px 0 6px">Visibles seulement dans l'application. Ex : cheveux défrisés, préfère être livrée après 17 h.</p><textarea id="cNote" style="min-height:70px" maxlength="400">${esc((S.settings.cnote || {})[key] || '')}</textarea></div>
         <label class="f" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="cOut" ${isOut(key) ? 'checked' : ''} style="width:auto"><span>Ne plus envoyer de messages à ce client (il l'a demandé)</span></label>`);
       const n = $('#cNote'); if(n) n.oninput = () => { S.settings.cnote = S.settings.cnote || {}; const v = n.value.trim(); if(v) S.settings.cnote[key] = v; else delete S.settings.cnote[key]; clearTimeout(noteT); noteT = setTimeout(() => save(), 800); };
-      const o = $('#cOut'); if(o) o.onchange = () => A.optout(ek);
+      const o = $('#cOut'); if(o && window.MK_OUT && window.MK_OUT(key)){ o.disabled = true; o.parentElement.insertAdjacentHTML('afterend', '<p class="note" id="mkOutNote" style="margin:-6px 0 12px">Désabonnement noté dans BASILUA Marketing. Il se change là-bas, sur la fiche du client.</p>'); } if(o) o.onchange = () => A.optout(ek);
     }catch(e){ console.error(e); } return out; };
 
   // --- Accueil : suivis du jour, clients pas satisfaits, rendez-vous
@@ -13348,6 +13393,109 @@ body.authon #wm{display:none}
       const E = EMPTY[view]; if(E && staffOwner() && E[0]() && !M.querySelector('#emptyHelp')){ const g = M.querySelector('[data-a="gsearch"]'), gc = g ? [...M.children].find(c => c.contains(g)) : null; if(gc) gc.insertAdjacentHTML('afterend', emptyCard(E)); else M.insertAdjacentHTML('afterbegin', emptyCard(E)); }
     }catch(e){ console.error(e); } return out; };
   const css = document.createElement('style'); css.textContent = '#main > .begHide{display:none!important}'; document.head.appendChild(css);
+})();
+
+/* ---------- BASILUA Marketing : carte dans « Plus » et entrée du menu de gauche (ordinateur) ----------
+   Le module complet est dans le dossier marketing/. Il reprend cette connexion et cette boutique. Propriétaire et gérant seulement. */
+(() => {
+  if(typeof ONLINE === 'undefined') return;
+  const MK = new URL('marketing/', location.href.split(/[?#]/)[0]).href;
+  // Ouverture progressive : la carte n'apparaît que dans ces boutiques. Mettre null pour l'ouvrir à toutes.
+  const MK_SHOPS = ['f42afea5-d4e9-4e09-962f-4260096cadcd'];
+  const mkOk = () => !!ONLINE.shop && ['proprietaire', 'gerant'].includes(ONLINE.role) && (!MK_SHOPS || MK_SHOPS.includes(ONLINE.shop.id));
+  const ICO = '<svg class="i" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>';
+  let going = false;
+  A.mkopen = async () => { if(going) return;
+    if(!mkOk()){ toast('Réservé au propriétaire et au gérant.'); return; }
+    going = true; toast('Ouverture de BASILUA Marketing…');
+    try{ syncNow(); }catch(_){}
+    // Appareil pas encore à jour : l'ancien fichier hors connexion ouvrirait Stock à la place du module. On attend le nouveau.
+    try{ const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+      if(reg && navigator.onLine !== false){
+        const isMk = async () => (await (await fetch(MK, {cache:'no-store'})).text()).includes('/marketing/_next/');
+        if(!await isMk()){ await reg.update(); for(let i = 0; i < 20 && !await isMk(); i++) await new Promise(r => setTimeout(r, 500)); } }
+    }catch(_){}
+    going = false; location.href = MK; };
+  try{ if(typeof ACT_PERM !== 'undefined') delete ACT_PERM.mkopen; }catch(_){}
+  let back = location.hash === '#plus'; if(back) try{ history.replaceState(null, '', location.pathname + location.search); }catch(_){}
+  window.addEventListener('pageshow', () => { going = false; });
+  const r0 = render;
+  render = function(){
+    if(back && ONLINE.shop){ back = false; if(mkOk()) view = 'plus'; } // retour depuis le module
+    const out = r0.apply(this, arguments);
+    try{ if(!mkOk()) return out; const M = document.getElementById('main'), N = document.getElementById('nav');
+      if(N && !N.querySelector('.mkNav')){ const p = N.querySelector('[data-a="nav:plus"]'), h = `<button class="mkNav" data-a="mkopen">${ICO}<span>Marketing</span></button>`; if(p) p.insertAdjacentHTML('beforebegin', h); }
+      if(M && view === 'plus' && !M.querySelector('#mkTile')){
+        const h = `<button class="bqTile" id="mkTile" data-a="mkopen"><b>BASILUA Marketing</b><small>Gestion intelligente des contacts, campagnes WhatsApp, prospects, clients et ventes.</small></button>`;
+        const w = M.querySelector('#waTile'), t = M.querySelector('.bqTiles'); if(w) w.insertAdjacentHTML('beforebegin', h); else if(t) t.insertAdjacentHTML('beforeend', h); else M.insertAdjacentHTML('afterbegin', `<div class="bqTiles">${h}</div>`); }
+    }catch(e){ console.error(e); } return out; };
+  const css = document.createElement('style'); css.textContent = '.bqTile#mkTile{grid-column:1/-1;min-height:84px;background:linear-gradient(130deg,#0b1a3c,#1c3a7a);border:1px solid #d4af37}#mkTile b{color:#f4d57a}@media (max-width:899px){nav.nav .mkNav{display:none!important}}'; document.head.appendChild(css);
+})();
+
+/* ---------- BASILUA Marketing : refus respectés, déconnexion propre, nombres pour BASILUA TECH ---------- */
+(() => {
+  if(typeof ONLINE === 'undefined') return;
+  const tail = k => String(k || '').replace(/\D/g, '').slice(-9), slot = () => KEY + '_mkout';
+  let set = null, of = '', at = 0;
+  const cached = () => { if(!ONLINE.shop) return new Set(); if(of !== ONLINE.shop.id){ of = ONLINE.shop.id; at = 0; try{ set = new Set(JSON.parse(localStorage.getItem(slot()) || '[]')); }catch(_){ set = new Set(); } } return set; };
+  // Un refus noté dans le module compte aussi dans le message groupé et les relances
+  window.MK_OUT = key => { const t = tail(key); return t.length === 9 && cached().has(t); };
+  const load = async () => { if(!sb || !ONLINE.shop || !['proprietaire', 'gerant', 'vendeur'].includes(ONLINE.role)) return; const shop = ONLINE.shop.id; cached(); if(Date.now() - at < 60e3) return; at = Date.now();
+    try{ const {data, error} = await sb.rpc('mk_refusals', {p_shop:shop}); if(error || !Array.isArray(data) || !ONLINE.shop || ONLINE.shop.id !== shop){ if(error) at = 0; return; }
+      const l = [...new Set(data.map(tail))].sort(), old = [...cached()].sort(); if(l.join() === old.join()) return; set = new Set(l); localStorage.setItem(slot(), JSON.stringify(l)); if(!document.querySelector('.sheet') && document.activeElement === document.body) render(); }catch(_){ at = 0; } };
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') load(); }); window.addEventListener('online', load); setInterval(() => { if(document.visibilityState === 'visible') load(); }, 5 * 60e3);
+  const r0 = render; let use = null, askAt = 0;
+  render = function(){ const out = r0.apply(this, arguments); load();
+    // BASILUA TECH ne voit que des nombres : jamais un client, un message ou une campagne
+    try{ if(view === 'admin' && ONLINE.admin){ const M = document.getElementById('main'); if(Date.now() - askAt > 60e3){ askAt = Date.now(); sb.rpc('mk_admin_usage').then(({data, error}) => { if(!error && data){ use = data; if(view === 'admin') render(); } }, () => {}); }
+      if(use && M && !M.querySelector('#mkUse')) M.insertAdjacentHTML('beforeend', `<div class="card" id="mkUse" style="margin-top:12px"><b>BASILUA Marketing</b><p class="note" style="margin:4px 0 0">${fmt(use.boutiques)} boutique(s), ${fmt(use.fiches)} fiche(s) client, ${fmt(use.campagnes)} campagne(s). Place utilisée : ${use.marketing_mo} Mo sur ${use.base_mo} Mo pour toute la base.</p></div>`); } }catch(e){ console.error(e); }
+    return out; };
+  /* Copies du module gardées sur cet appareil : effacées à la déconnexion, sauf si quelque chose n'est pas encore en ligne */
+  const peek = name => new Promise(ok => { const q = indexedDB.open(name); q.onerror = () => ok(null); q.onupgradeneeded = () => { try{ q.transaction.abort(); }catch(_){} };
+    q.onsuccess = () => { const db = q.result; if(!db.objectStoreNames.contains('kv')){ db.close(); return ok({}); }
+      const t = db.transaction('kv'), st = t.objectStore('kv'), k = st.getAllKeys(), m = st.get('mk-state'), v = st.getAll(IDBKeyRange.bound('asset:', 'asset;')), w = st.getAll(IDBKeyRange.bound('mkq:', 'mkq;'));
+      t.oncomplete = () => { db.close(); ok({wait:w.result.length, joined:!!(m.result && m.result.joined), rows:k.result.filter(x => /^(contact|campaign|event):/.test(x)).length, video:v.result.filter(a => a.kind === 'video').length}); }; t.onerror = () => { db.close(); ok(null); }; }; });
+  const mine = async user => { let l = []; try{ l = (await indexedDB.databases()).map(d => d.name); }catch(_){ if(ONLINE.shop) l = [`basilua-mk-${ONLINE.shop.id}.${user}`]; } return l.filter(n => n && n.startsWith('basilua-mk-') && n.endsWith('.' + user)); };
+  const clean = async (user, names, slotKey) => { for(const n of names){ await new Promise(ok => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => ok(); setTimeout(ok, 1500); }); const id = n.slice(11); for(const k of Object.keys(localStorage)) if(k.endsWith('@' + id)) localStorage.removeItem(k); } if(slotKey) localStorage.removeItem(slotKey); };
+  window.mkForget = async id => { const u = ONLINE.user && ONLINE.user.id; for(const n of await mine(u || '')) if(n.startsWith('basilua-mk-' + id + '.')) await clean(u, [n]); };
+  const l0 = logout;
+  logout = async function(force){
+    const user = ONLINE.user && ONLINE.user.id, slotKey = ONLINE.shop ? slot() : null; let del = [];
+    try{ if(user){ let video = 0, wait = 0; for(const n of await mine(user)){ const x = await peek(n); if(!x) continue; if(x.wait || (!x.joined && x.rows)){ wait += x.wait || 1; continue; } if(x.video && force) continue; video += x.video || 0; del.push(n); }
+      if(wait && !force && !await ask(`BASILUA Marketing : ${wait} changement(s) ne sont pas encore en ligne. Ils resteront gardés sur cet appareil et partiront à votre prochaine connexion ici. Pour les envoyer maintenant, ouvrez BASILUA Marketing avec internet.`, 'Se déconnecter')) return;
+      if(video && !force && !await ask(`BASILUA Marketing : ${video} vidéo(s) existent seulement sur cet appareil et seront effacées. Vos contacts, campagnes et photos restent en ligne.`, 'Se déconnecter')) return; } }catch(e){ console.error(e); del = []; }
+    await l0(force); if(!ONLINE.user && user) try{ await clean(user, del, slotKey); }catch(_){}
+  };
+})();
+
+/* ---------- Coûts et commissions : écrans des personnes qui ne les voient pas ----------
+   Le serveur n'envoie déjà plus ces montants. Ici, on retire seulement les lignes devenues vides ou fausses (0 $, « à compléter »). */
+(() => {
+  if(typeof ONLINE === 'undefined' || typeof costLvl !== 'function') return;
+  const COST = /prix d.achat|co[uû]ts? |co[uû]t$|achat du pack|b[ée]n[ée]fice|marge|valeur du stock/i, COMM = /commission|gagn[ée]|reste à payer|mode de paiement|salaire|déjà payé/i;
+  const FIELDS = ['buy', 'cost', 'supAmt', 'shipAmt', 'dutyAmt', 'extraAmt'], CFIELDS = ['comm', 'commMode'];
+  function scrub(root){
+    if(!root || !ONLINE.shop || !maskOn()) return; const l = costLvl(); if(l === 'liv') return; const hide = t => COST.test(t) || (l === '0' && COMM.test(t));
+    root.querySelectorAll('.dl, .kpi, .kv > div').forEach(e => { const f = e.matches('.kpi') ? e.querySelector('.l') : e.matches('.dl') ? e.firstElementChild : e.querySelector('span'); if(f && hide(f.textContent)) e.remove(); });
+    root.querySelectorAll('.it .d, .d').forEach(e => { if(/ · (achat|commission) /.test(e.textContent)) e.innerHTML = e.innerHTML.replace(/ · achat (?:<[^>]*>|[^·<])*(?=·|$)/, ' ').replace(/· commission (?:<[^>]*>|[^·<])*(?=·|$)/, l === '0' ? '' : '$&').replace(/· <span class="red">prix d'achat \?<\/span>/, ''); });
+    root.querySelectorAll('form').forEach(f => { for(const n of FIELDS.concat(l === '0' ? CFIELDS : [])){ const i = f.elements[n]; if(!i || i.length > 1 && !i.tagName) continue; i.required = false; const box = i.closest('label.f') || i.closest('.f') || i.parentElement; if(box) box.style.display = 'none'; } });
+    root.querySelectorAll('.donutrow').forEach(e => { const c = e.closest('.card'), h = c && c.previousElementSibling; if(h && h.matches('.sec')) h.remove(); if(c) c.remove(); });
+    root.querySelectorAll('.kpi .s').forEach(e => { e.textContent = e.textContent.replace(/ · valeur .*$/, ''); });
+    root.querySelectorAll('details > summary').forEach(e => { if(/^\W*Privé : fournisseur/.test(e.textContent)) e.parentElement.style.display = 'none'; });
+    root.querySelectorAll('[data-a="goals"] b').forEach(e => { e.textContent = e.textContent.replace(' et de bénéfice', ''); });
+    root.querySelectorAll('[data-a="goals"] .note').forEach(e => { if(COST.test(e.textContent)) e.textContent = ''; });
+    if(l === '0'){ root.querySelectorAll('[data-a^="money:paiecomm"], [data-a^="releve:"], [data-a="money:depense"]').forEach(e => e.remove());
+      root.querySelectorAll('table').forEach(t => { const r = t.rows[0]; if(!r) return; const k = [...r.cells].findIndex(c => /commission/i.test(c.textContent)); if(k >= 0) for(const x of [...t.rows]) if(x !== r && x.cells.length === r.cells.length) x.deleteCell(k); if(k >= 0) r.deleteCell(k); }); }
+    root.querySelectorAll('.biCost, #cmdMarge, #kitSum').forEach(e => { e.style.display = 'none'; });
+    root.querySelectorAll('.card, .warnbox, .sec, .note, p, button.it').forEach(e => { if(!e.children.length || e.matches('.note, p, .sec, button.it')){ const t = e.textContent; if(t.length < 260 && !e.querySelector('input,select,form') && hide(t)) e.remove(); } });
+    root.querySelectorAll('.card').forEach(e => { if(!e.textContent.trim() && !e.querySelector('img,input,svg,canvas')) e.remove(); });
+  }
+  const safe = r => { try{ scrub(r); }catch(e){ console.error(e); } };
+  const r0 = render; render = function(){ const out = r0.apply(this, arguments); safe(document.getElementById('main')); return out; };
+  const s0 = sheet; sheet = function(){ const out = s0.apply(this, arguments); safe(document.getElementById('shb')); return out; };
+  // Les montants recalculés pendant la saisie (« bénéfice sur cette vente »…)
+  const cut = h => { h = h.replace(/(?: · )?B[ée]n[ée]fice : [^·<]*/g, ''); return costLvl() === '0' ? h.replace(/Commission livreur : [^·<]*/g, '').replace(/^\s*·\s*/, '') : h; };
+  new MutationObserver(() => { if(maskOn() && costLvl() !== 'liv') document.querySelectorAll('#shb .tot small').forEach(e => { const h = cut(e.innerHTML); if(h !== e.innerHTML) e.innerHTML = h; }); }).observe(document.body, {childList:true, subtree:true});
 })();
 </script>
 </body>
