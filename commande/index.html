@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma commande</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F766E">
+<meta property="og:title" content="Votre commande">
+<meta property="og:description" content="Confirmez, choisissez votre jour et suivez votre livraison.">
+<style>
+:root{--brand:#0F766E;--ink:#17191e;--muted:#5d6470;--bg:#f3f4f6;--card:#fff;--line:#e2e5ea;--tint:#eef1f4;--ok:#15803d;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--ink:#eceef1;--muted:#a3abb7;--bg:#101216;--card:#1a1d23;--line:#2e333c;--tint:#242932;--ok:#4ade80;--bad:#fda29b}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:disabled{opacity:.55}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+header{background:var(--brand);color:var(--on,#fff);padding:18px 16px 62px}
+.w{max-width:520px;margin:0 auto}header .w{display:flex;gap:12px;align-items:center}
+.logo{width:48px;height:48px;border-radius:14px;background:#fff center/cover no-repeat;color:#222;display:grid;place-items:center;font-weight:800;flex:none;overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover}
+header b{font-size:19px;line-height:1.2;overflow-wrap:anywhere}
+main{padding:0 14px 40px}main.w{margin-top:-44px}
+.c{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px;box-shadow:0 6px 20px rgba(16,24,40,.07)}
+h1{font-size:25px;line-height:1.18;letter-spacing:-.02em}h2{font-size:18px;margin-bottom:10px}
+p.s{color:var(--muted);margin-top:6px}
+.ln{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ln:last-child{border:0}.ln span:first-child{min-width:0;overflow-wrap:anywhere}.ln b{white-space:nowrap}.ln .k{flex:none}.o{text-transform:none}.o::first-letter{text-transform:uppercase}.ln.t{font-size:19px;font-weight:750}
+.x{text-decoration:line-through;color:var(--muted)}
+.st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px;font-size:13px;text-align:center;color:var(--muted)}.st i{display:block;height:6px;border-radius:9px;background:var(--line);margin-bottom:6px}.st .on{color:var(--ink);font-weight:650}.st .on i{background:var(--brand)}
+label{display:block;font-weight:650;margin-bottom:7px}
+textarea,input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px;min-height:50px}textarea{min-height:84px;resize:vertical}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:16px}
+.o{border:1.5px solid var(--line);border-radius:14px;min-height:54px;padding:6px 4px;font-weight:600;font-size:15px;line-height:1.2;text-align:center}.o small{display:block;font-weight:500;color:var(--muted);font-size:13px}.o[aria-pressed=true]{border-color:var(--brand);background:var(--tint);box-shadow:inset 0 0 0 1px var(--brand)}
+.b{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:16px;font-weight:750;padding:8px 14px;text-align:center;text-decoration:none;color:inherit}.b.p{background:var(--brand);color:var(--on,#fff);font-size:18px}.b.q{border:1.5px solid var(--line);margin-top:10px}.b.l{color:var(--muted);font-weight:600;min-height:48px;margin-top:4px}.b.d{background:var(--bad);color:var(--card)}
+.er{color:var(--bad);font-weight:600;margin:0 0 10px}.er:empty{display:none}
+.sr{display:flex;gap:4px;justify-content:space-between;margin-bottom:12px}.sr button{flex:1;min-height:56px;color:var(--line);font-size:38px;line-height:1}.sr button.on{color:#e0a100}
+.ck{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:12px 0}.ck input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--brand)}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:4px 0 10px}
+</style>
+</head>
+<body>
+<header><div class="w"><div class="logo" id="lg" hidden></div><b id="nm">Votre commande</b></div></header>
+<main class="w" id="m" aria-live="polite"><div class="c"><h1>Un instant…</h1><p class="s">Nous ouvrons votre commande.</p></div></main>
+<script>
+const SB_URL = 'https://anzzqgmzqweuznhoikhb.supabase.co', SB_KEY = 'sb_publishable_oIoBboy476yBdoPRBN3gfA_B-gJ1m7s';
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const T = () => (location.hash.slice(1).match(/^[0-9a-f]{32}$/) || [''])[0]; let D = null, step = '', F = {}, busy = false, err = '';
+const call = async (fn, body) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+  try{ const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {method:'POST', signal:c.signal, headers:{apikey:SB_KEY, Authorization:'Bearer ' + SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)}); const j = await r.json().catch(() => null);
+    if(!r.ok){ const e = new Error(j && j.code === 'P0001' && j.message || 'La boutique ne répond pas. Réessayez dans un instant.'); e.said = true; throw e; } return j;
+  }catch(e){ if(e.said) throw e; throw new Error('Pas de connexion. Vérifiez internet, puis réessayez.'); } finally{ clearTimeout(t); } };
+const n2 = v => Number(v) || 0, amt = (v, c) => (c === 'FC' ? Math.round(v).toLocaleString('fr-FR') + ' FC' : (Math.round(v * 100) / 100).toLocaleString('fr-FR') + ' ' + (c || '$'));
+const day = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({timeZone:'UTC'}, o)), plus = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+const dayTxt = d => d === D.today ? "aujourd'hui" : d === plus(D.today, 1) ? 'demain' : day(d, {weekday:'long', day:'numeric', month:'long'});
+const TIMES = [['09:00', 'Matin', 'vers 9 h'], ['12:00', 'Midi', 'vers 12 h'], ['15:00', 'Après-midi', 'vers 15 h'], ['17:00', 'Fin de journée', 'vers 17 h']];
+const head = (h, s) => `<div class="c"><h1>${h}</h1>${s ? `<p class="s">${s}</p>` : ''}${['attente', 'encours', 'livre'].includes(D && D.status) ? bar() : ''}</div>`;
+const bar = () => { const k = D.status === 'livre' ? 4 : D.status === 'encours' ? 3 : D.ok ? 2 : 1; return `<div class="st">${['Commandée', 'Confirmée', 'En route', 'Livrée'].map((x, i) => `<span class="${i < k ? 'on' : ''}"><i></i>${x}</span>`).join('')}</div>`; };
+const total = () => { const by = {}; for(const x of D.lines) if(x.status !== 'annule') by[x.cur] = (by[x.cur] || 0) + n2(x.qty) * n2(x.price); if(n2(D.fee)){ const c = D.feeCur || '$'; by[c] = (by[c] || 0) + n2(D.fee); } return Object.entries(by).map(([c, v]) => amt(v, c)).join(' + '); };
+const bill = () => `<div class="c"><h2>Votre commande</h2>${D.lines.map(x => `<div class="ln"><span class="${x.status === 'annule' && D.status !== 'annule' ? 'x' : ''}">${esc(x.name)}${n2(x.qty) > 1 ? ' × ' + n2(x.qty) : ''}</span><b>${amt(n2(x.qty) * n2(x.price), x.cur)}</b></div>`).join('')}${n2(D.fee) ? `<div class="ln"><span>Livraison</span><b>${amt(n2(D.fee), D.feeCur)}</b></div>` : ''}${D.status === 'annule' ? '' : `<div class="ln t"><span>${D.paid ? 'Déjà payé' : 'Total'}</span><b>${total()}</b></div>${D.acompte ? `<p class="s">Acompte noté par la boutique : ${amt(n2(D.acompte), D.lines[0].cur)}</p>` : ''}${D.paid || D.status === 'livre' ? '' : '<p class="s">Cette page ne demande jamais d\'argent.</p>'}`}</div>`;
+const where = () => D.addr || D.date ? `<div class="c">${D.date && D.status !== 'livre' ? `<div class="ln"><span class="k">Jour</span><b style="white-space:normal;text-align:right">${esc(dayTxt(D.date))}${D.time ? ' vers ' + esc(D.time.replace(/^0/, '').replace(':', ' h ').replace(' h 00', ' h')) : ''}</b></div>` : ''}${D.addr ? `<div class="ln"><span class="k">Adresse</span><b style="white-space:pre-line;text-align:right;font-weight:600;overflow-wrap:anywhere">${esc(D.addr)}</b></div>` : ''}</div>` : '';
+const tel = () => { let d = String(D.shop.wa || '').replace(/\D/g, ''); if(d.startsWith('00')) d = d.slice(2); else if(d.startsWith('0')) d = (D.shop.cc || '243') + d.slice(1); return d; };
+const write = () => tel() ? `<a class="b q" id="wa" rel="noopener" href="https://wa.me/${tel()}?text=${encodeURIComponent('Bonjour, je vous écris pour ma commande : ' + D.lines.map(x => x.name).join(', ') + '.')}">Écrire à la boutique</a>` : '';
+function form(){
+  const first = !D.date || D.date < D.today ? D.today : D.date; if(F.date === undefined) F = {date:first, time:D.time || '', addr:D.addr || ''};
+  const days = [...new Set([first, ...Array.from({length:7}, (_, i) => plus(D.today, i))])].sort(), tm = TIMES.some(x => x[0] === F.time) || !F.time ? TIMES : [...TIMES, [F.time, F.time.replace(':', 'h'), 'choisi']].sort();
+  const road = D.status === 'encours';
+  return `<div class="c">${road ? '' : `<label id="ld">Quel jour vous arrange&nbsp;?</label><div class="g" role="group" aria-labelledby="ld">${days.map(d => `<button type="button" class="o" data-d="${d}" aria-pressed="${F.date === d}">${d === D.today ? "Aujourd'hui" : d === plus(D.today, 1) ? 'Demain' : esc(day(d, {weekday:'long'}))}<small>${esc(day(d, {day:'numeric', month:'short'}))}</small></button>`).join('')}</div>
+    <label id="lh">Vers quelle heure&nbsp;?</label><div class="g" style="grid-template-columns:1fr 1fr" role="group" aria-labelledby="lh">${tm.map(x => `<button type="button" class="o" data-h="${esc(x[0])}" aria-pressed="${F.time === x[0]}">${esc(x[1])}<small>${esc(x[2])}</small></button>`).join('')}</div>`}
+    <label for="ad">Adresse de livraison</label><textarea id="ad" maxlength="300" placeholder="Ville, commune, quartier, avenue, numéro, repère">${esc(F.addr)}</textarea>
+    <p class="er" role="alert" style="margin-top:12px">${esc(err)}</p><button type="button" class="b p" id="ok" style="margin-top:14px" ${busy ? 'disabled' : ''}>${busy ? 'Envoi…' : 'Je confirme ma commande'}</button>${write()}<button type="button" class="b l" id="no">Je veux annuler</button></div>`; }
+const stopForm = () => `<div class="c"><h2>Vous voulez annuler&nbsp;?</h2><p class="s" style="margin:0 0 14px">Dites-nous pourquoi. La boutique vous répondra.</p><div class="g" style="grid-template-columns:1fr" role="group" aria-label="Raison">${["Je n'ai pas l'argent maintenant", "J'ai changé d'avis", "J'ai déjà acheté ailleurs", 'La livraison est trop longue', 'Autre raison'].map(x => `<button type="button" class="o" data-w="${esc(x)}" aria-pressed="${F.why === x}">${esc(x)}</button>`).join('')}</div><p class="er" role="alert">${esc(err)}</p><button type="button" class="b d" id="sto" ${busy ? 'disabled' : ''}>${busy ? 'Envoi…' : "Demander l'annulation"}</button><button type="button" class="b q" id="bk">Garder ma commande</button></div>`;
+const rate = () => `<div class="c"><h2>Êtes-vous content de votre commande&nbsp;?</h2><div class="sr" role="group" aria-label="Note sur 5">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-n="${i}" class="${i <= (F.n || 0) ? 'on' : ''}" aria-pressed="${F.n === i}" aria-label="${i} étoile${i > 1 ? 's' : ''}">★</button>`).join('')}</div><label for="tx">Un mot pour la boutique (facultatif)</label><textarea id="tx" maxlength="400">${esc(F.txt)}</textarea><label class="ck"><input type="checkbox" id="pb" ${F.pub ? 'checked' : ''}><span>La boutique peut montrer mon avis, avec mon prénom seulement.</span></label><p class="er" role="alert">${esc(err)}</p><button type="button" class="b p" id="rt" ${busy ? 'disabled' : ''}>${busy ? 'Envoi…' : 'Envoyer mon avis'}</button></div>`;
+function draw(){
+  const hi = D.client ? esc(D.client) + ', ' : '', cap = x => hi ? hi + x : x[0].toUpperCase() + x.slice(1); let h = '';
+  if(step === 'stop') h = head('Annuler ma commande') + stopForm() + bill();
+  else if(D.status === 'livre') h = D.rating && step !== 'rate' ? head('Merci pour votre avis', `Vous avez donné ${n2(D.rating)} sur 5.`) + bill() + `<div class="c">${write()}<button type="button" class="b l" id="re">Changer mon avis</button></div>` : head(cap('votre commande est livrée'), 'Merci pour votre confiance.') + rate() + bill();
+  else if(D.status === 'annule') h = head('Cette commande est annulée', 'Vous la voulez toujours ? Écrivez à la boutique.') + bill() + (tel() ? `<div class="c">${write()}</div>` : '');
+  else if(D.said === 'stop') h = head('Annulation demandée', 'La boutique a reçu votre demande et va vous répondre.') + bill() + `<div class="c"><button type="button" class="b p" id="ed">Finalement, je la garde</button>${write()}</div>`;
+  else if(D.ok && step !== 'edit') h = head(D.status === 'encours' ? cap('votre commande est en route') : cap("c'est confirmé"), D.status === 'encours' ? 'Gardez votre téléphone près de vous.' : 'La boutique est prévenue. Gardez ce lien pour suivre votre commande.') + where() + bill() + `<div class="c"><button type="button" class="b q" style="margin:0" id="ed">${D.status === 'encours' ? "Corriger l'adresse" : "Changer le jour ou l'adresse"}</button>${write()}<button type="button" class="b l" id="no">Je veux annuler</button></div>`;
+  else h = head(D.status === 'encours' ? cap('votre commande est en route') : cap('confirmez votre commande'), D.status === 'encours' ? "Vérifiez l'adresse pour le livreur." : 'Vérifiez, puis touchez « Je confirme ma commande ».') + (step === 'edit' ? '' : bill()) + form();
+  $('#m').innerHTML = h + `<footer>${esc(D.shop.name)}</footer>`; }
+function dress(){ const s = D.shop, r = document.documentElement; $('#nm').textContent = s.name; document.title = 'Ma commande · ' + s.name;
+  if(/^#[0-9a-f]{6}$/i.test(s.color || '')){ r.style.setProperty('--brand', s.color); const [a, b, c] = [1, 3, 5].map(i => { const v = parseInt(s.color.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); r.style.setProperty('--on', .2126 * a + .7152 * b + .0722 * c > .3 ? '#17191e' : '#fff'); document.querySelector('meta[name=theme-color]').content = s.color; }
+  const L = $('#lg'); L.hidden = false; if(/^(data:image\/(png|jpe?g|webp);base64,|https:\/\/)/.test(s.logo || '')){ const i = new Image(); i.alt = ''; i.onerror = () => { L.textContent = s.name.slice(0, 1).toUpperCase(); }; i.src = s.logo; L.replaceChildren(i); } else L.textContent = s.name.slice(0, 1).toUpperCase(); }
+const say = (h, s, again) => { $('#m').innerHTML = `<div class="c"><h1>${h}</h1><p class="s">${s}</p>${again ? '<button type="button" class="b p" id="ag" style="margin-top:16px">Réessayer</button>' : ''}</div>`; };
+async function load(quiet){ const k = T(); if(!k) return say('Ce lien est incomplet', 'Ouvrez à nouveau le lien reçu de la boutique sur WhatsApp.');
+  try{ const x = await call('public_order', {p_token:k}); if(!x) return say('Ce lien ne marche plus', 'La commande est ancienne ou a été retirée. Écrivez à la boutique.'); D = x; dress(); draw(); }catch(e){ if(!quiet) say('La commande ne s\'ouvre pas', esc(e.message), true); } }
+async function send(action, data, done){ if(busy) return; busy = true; err = ''; draw(); try{ D = await call('public_order_reply', {p_token:T(), p_action:action, p_data:data}); step = ''; F = {}; busy = false; draw(); scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); }catch(e){ busy = false; err = e.message; draw(); } }
+const go = (x, f) => { step = x; err = ''; F = f || {}; draw(); scrollTo(0, 0); };
+$('#m').addEventListener('input', e => { if(e.target.id === 'ad') F.addr = e.target.value; if(e.target.id === 'tx') F.txt = e.target.value; if(e.target.id === 'pb') F.pub = e.target.checked; });
+$('#m').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || busy) return; const d = b.dataset;
+  const mark = (k, v) => { F[k] = v; err = ''; b.parentNode.querySelectorAll('.o').forEach(x => x.setAttribute('aria-pressed', String(x === b))); };
+  if(d.d) mark('date', d.d); else if(d.h) mark('time', d.h); else if(d.w) mark('why', d.w); else if(d.n){ F.n = +d.n; draw(); $(`[data-n="${d.n}"]`).focus(); }
+  else if(b.id === 'ok'){ const a = (F.addr || '').trim(); if(a.length < 4){ err = 'Écrivez votre adresse pour que le livreur vous trouve.'; draw(); $('#ad').focus(); return; } send('ok', D.status === 'encours' ? {addr:a} : {addr:a, date:F.date, time:F.time}); }
+  else if(b.id === 'no') go('stop'); else if(b.id === 'bk') go(''); else if(b.id === 'ed') go('edit'); else if(b.id === 're') go('rate', {n:D.rating, txt:D.review || ''}); else if(b.id === 'ag') load();
+  else if(b.id === 'sto'){ if(!F.why){ err = 'Choisissez une raison.'; draw(); return; } send('stop', {why:F.why}); }
+  else if(b.id === 'rt'){ if(!F.n){ err = 'Touchez une étoile.'; draw(); return; } send('rate', {n:F.n, txt:F.txt || '', pub:!!F.pub}); } });
+addEventListener('hashchange', () => { D = null; step = ''; F = {}; load(); }); document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && D && !step && !busy && F.date === undefined && F.n === undefined) load(true); });
+load();
+</script>
+</body>
+</html>
