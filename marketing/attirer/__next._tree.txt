@@ -1,5 +1,5 @@
-:HL["/reseau-vente/marketing/_next/static/chunks/36gqjzry5mn-w.css","style"]
+:HL["/reseau-vente/marketing/_next/static/chunks/0o-cytduzfigv.css","style"]
 :HC["/",""]
 2:[["children",{"s":"__PAGE__","h":160}]]
-1:[["children",{"s":"attirer","h":96,"c":"$Q2"}]]
-0:{"b":"Z_zQA0GZaPSTDFbTg6JNt","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+1:[["children",{"s":"attirer","h":64,"c":"$Q2"}]]
+0:{"b":"mchHqXEFvjsMeidmvJMpc","t":{"t":{"s":"","h":16,"c":"$Q1"}}}

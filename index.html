@@ -6243,7 +6243,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '4f2f8b60a8';
+const APP_BUILD = '8f3e2b55a6';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13429,7 +13429,7 @@ body.authon #wm{display:none}
         const h = `<button class="bqTile" id="mkTile" data-a="mkopen"><b>BASILUA Marketing</b><small>Gestion intelligente des contacts, campagnes WhatsApp, prospects, clients et ventes.</small></button>`;
         const w = M.querySelector('#waTile'), t = M.querySelector('.bqTiles'); if(w) w.insertAdjacentHTML('beforebegin', h); else if(t) t.insertAdjacentHTML('beforeend', h); else M.insertAdjacentHTML('afterbegin', `<div class="bqTiles">${h}</div>`); }
     }catch(e){ console.error(e); } return out; };
-  const css = document.createElement('style'); css.textContent = '.bqTile#mkTile{grid-column:1/-1;min-height:84px;background:linear-gradient(130deg,#0b1a3c,#1c3a7a);border:1px solid #d4af37}#mkTile b{color:#f4d57a}@media (max-width:899px){nav.nav .mkNav{display:none!important}}'; document.head.appendChild(css);
+  const css = document.createElement('style'); css.textContent = '.bqTile#mkTile{grid-column:1/-1;min-height:84px;background:linear-gradient(130deg,color-mix(in srgb,var(--g1,var(--brand)) 80%,#000),color-mix(in srgb,var(--g1,var(--brand)) 94%,#000));border:1px solid rgba(255,255,255,.22)}#mkTile b,#mkTile small{color:var(--brand-ink)}@media (max-width:899px){nav.nav .mkNav{display:none!important}}'; document.head.appendChild(css);
 })();
 
 /* ---------- BASILUA Marketing : refus respectés, déconnexion propre, nombres pour BASILUA TECH ---------- */
@@ -13496,6 +13496,21 @@ body.authon #wm{display:none}
   // Les montants recalculés pendant la saisie (« bénéfice sur cette vente »…)
   const cut = h => { h = h.replace(/(?: · )?B[ée]n[ée]fice : [^·<]*/g, ''); return costLvl() === '0' ? h.replace(/Commission livreur : [^·<]*/g, '').replace(/^\s*·\s*/, '') : h; };
   new MutationObserver(() => { if(maskOn() && costLvl() !== 'liv') document.querySelectorAll('#shb .tot small').forEach(e => { const h = cut(e.innerHTML); if(h !== e.innerHTML) e.innerHTML = h; }); }).observe(document.body, {childList:true, subtree:true});
+})();
+
+/* ---------- BASILUA Marketing : même apparence. On dépose ici la couleur, la police, le style, le logo et le fond du moment ; le module les reprend tels quels. ---------- */
+(() => {
+  if(typeof render !== 'function') return;
+  const H = document.documentElement, V = ['--brand','--brand-rgb','--brand-ink','--brand-soft','--brand-tx','--g1','--g2','--g1-rgb','--g2-rgb','--t1','--t2','--appfont'];
+  let last = '';
+  const put = () => { try{ if(typeof ONLINE === 'undefined' || !ONLINE.shop || !S || !S.settings) return; const st = S.settings, v = {}; for(const k of V){ const x = H.style.getPropertyValue(k).trim(); if(x) v[k] = x; }
+      const w = document.querySelector('#wm b'), w2 = document.querySelector('#wm span'), P = persoGet(), n = st.shop || ONLINE.shop.name || '';
+      const s = JSON.stringify({s:ONLINE.shop.id, c:H.className, t:H.dataset.theme, v, n, i:initials(n), l:st.logo && String(st.logo).length < 300000 ? st.logo : '', z:P.zoom || '', w:w ? [w.textContent, w2 ? w2.textContent : ''] : null});
+      if(s !== last){ localStorage.setItem('stock_look', s); last = s; } }catch(_){ } };
+  let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(put, 60); };
+  const r0 = render; render = function(){ const out = r0.apply(this, arguments); soon(); return out; };
+  const a0 = A.mkopen; if(a0) A.mkopen = function(){ put(); return a0.apply(this, arguments); };
+  new MutationObserver(soon).observe(H, {attributes:true, attributeFilter:['class', 'style', 'data-theme']}); soon();
 })();
 </script>
 </body>
