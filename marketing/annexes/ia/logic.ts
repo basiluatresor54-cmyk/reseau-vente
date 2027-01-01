@@ -11,7 +11,11 @@ export interface AdIn extends Base { task: "ad"; name: string; details: string; 
 export interface AddressIn extends Base { task: "address"; text: string; cities: string[] }
 export interface WhyIn extends Base { task: "why"; facts: string }
 export interface ChatIn extends Base { task: "chat"; talk: { me: boolean; text: string }[]; facts: string; guide: string; role: string; can: string[]; products: Prod[]; cats: string[]; pcats: string[]; livs: Prod[] }
-export type In = OrderIn | AskIn | ReportIn | StockIn | ReceiptIn | HelpIn | AdIn | AddressIn | WhyIn | ChatIn;
+/* Fichier Excel d'un commerçant : l'IA comprend les colonnes, l'application lit les chiffres. */
+export interface XlMapIn extends Base { task: "xlmap"; rows: string[][]; local: string }
+export interface XlRowsIn extends Base { task: "xlrows"; rows: string[]; local: string; cats: string[] }
+export interface XlAskIn extends Base { task: "xlask"; items: { name: string; sell: number; buy: number; cur: string }[]; text: string; local: string }
+export type In = OrderIn | AskIn | ReportIn | StockIn | ReceiptIn | HelpIn | AdIn | AddressIn | WhyIn | ChatIn | XlMapIn | XlRowsIn | XlAskIn;
 const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\u0000/g, "").slice(0, n) : "");
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const list = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v : []).slice(0, n).map((c: unknown) => s(c, len).trim()).filter(Boolean);
@@ -41,6 +45,9 @@ export function readInput(raw: any): In | null {
       while (talk.length && !talk[0].me) talk = talk.slice(1); if (!talk.length || !talk[talk.length - 1].me) return null;
       return { task: "chat", talk, facts: s(raw.facts, 28000), guide: s(raw.guide, 20000), role: s(raw.role, 20), can: (Array.isArray(raw.can) ? raw.can : []).filter((x: unknown) => DO.includes(x as string)), products: prods(raw.products), cats: list(raw.cats, 20, 60), pcats: list(raw.pcats, 40, 40), livs: prods(raw.livs), today };
     }
+    case "xlmap": { const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 30).map((r: any) => (Array.isArray(r) ? r : []).slice(0, 20).map((c: any) => s(String(c ?? ""), 60).replace(/\s+/g, " ").trim())); return rows.length ? { task: "xlmap", rows, local: s(raw.local, 12).trim() || "FC", today } : null; }
+    case "xlrows": { const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 40).map((r: any) => s(r, 300).replace(/\s+/g, " ").trim()); return rows.some(Boolean) ? { task: "xlrows", rows, local: s(raw.local, 12).trim() || "FC", cats: list(raw.cats, 40, 40), today } : null; }
+    case "xlask": { const text = s(raw.text, 1500).trim(), items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 150).map((x: any) => ({ name: s(x?.name, 80).trim(), sell: Number(x?.sell) || 0, buy: Number(x?.buy) || 0, cur: x?.cur === "FC" ? "FC" : "$" })); return text && items.length ? { task: "xlask", items, text, local: s(raw.local, 12).trim() || "FC", today } : null; }
     case "why": { const facts = s(raw.facts, 14000).trim(); return facts ? { task: "why", facts, today } : null; }
   }
   return null;
@@ -100,6 +107,27 @@ export function buildPrompt(i: In): { system: string; user: unknown; max: number
       user: i.image ? photo(i.image, ctx + "Lis la commande de cette capture.") : `${ctx}<message>\n${i.text}\n</message>`,
     };
   }
+  if (i.task === "xlmap") return { max: 500, system: [
+      "Tu lis le début d'un fichier Excel de produits d'un commerçant d'Afrique francophone. Tu dis seulement à quoi sert chaque colonne. Les colonnes sont numérotées à partir de 0.", `Le contenu du fichier ${DATA}.`,
+      "header = le numéro de la ligne des titres (à partir de 0), ou -1 s'il n'y en a pas. name = colonne du nom du produit. sell = prix de vente d'une pièce. buy = prix d'achat d'une pièce (coût, PA, prix fournisseur, prix de revient). price = une colonne de prix dont rien ne dit si c'est l'achat ou la vente. qty = quantité ou stock. cat = catégorie ou rayon. null si la colonne n'existe pas.",
+      "Attention : un prix total (quantité × prix), un numéro de ligne, un code ou une date n'est ni un prix ni une quantité. PV = prix de vente, PA = prix d'achat, PU = prix unitaire (price, sauf si le contexte est clair). Sans titres et avec deux colonnes de prix, le plus petit des deux sur presque toutes les lignes est l'achat.",
+      `curSell et curBuy = "$" ou "FC" (monnaie locale, ${i.local}) seulement si c'est écrit dans les titres ou les cases, sinon "".`,
+      "mixed = true si les prix ne sont pas rangés proprement : achat et vente dans la même case, plusieurs produits par case, prix écrits dans le nom, ou colonnes qui changent de sens d'une ligne à l'autre. Un prix qui manque par endroits n'est PAS mixed.",
+      'Réponds UNIQUEMENT avec un objet JSON : {"header":0,"name":0,"sell":1,"buy":2,"price":null,"qty":null,"cat":null,"curSell":"","curBuy":"","mixed":false}'].join("\n"),
+    user: `<fichier>\n${i.rows.map((r, n) => `ligne ${n} : ${r.map((c, k) => `[${k}] ${c}`).join(" ")}`).join("\n")}\n</fichier>` };
+  if (i.task === "xlrows") return { max: 4000, system: [
+      "Tu ranges des lignes d'un fichier Excel mal rempli : produits d'un commerçant d'Afrique francophone.", `Le contenu des lignes ${DATA}.`,
+      "Pour chaque ligne qui contient un produit : n = son numéro, name = le nom du produit sans les prix, buy = prix d'achat d'une pièce, sell = prix de vente d'une pièce, qty = quantité, cur = \"$\" ou \"FC\" si c'est écrit sinon \"\", cat = une catégorie de <categories> si elle convient sinon \"\".",
+      "Recopie les nombres écrits, n'en calcule et n'en invente aucun. Ce qui n'est pas écrit reste null. « achat », « PA », « coût », « pris à » = buy. « vente », « PV », « vendu à » = sell. S'il y a deux prix sans mot pour les distinguer, le plus petit est buy et unsure = true. S'il y a un seul prix sans mot, mets-le dans sell et unsure = true.",
+      "Ignore les titres, les totaux et les lignes sans produit.",
+      'Réponds UNIQUEMENT avec un objet JSON : {"rows":[{"n":0,"name":"","buy":null,"sell":null,"qty":null,"cur":"","cat":"","unsure":false}]}'].join("\n"),
+    user: `<categories>${i.cats.join(" ; ")}</categories>\n<lignes>\n${i.rows.map((r, n) => `${n} : ${r}`).join("\n")}\n</lignes>` };
+  if (i.task === "xlask") return { max: 3000, system: [
+      "Un commerçant complète les prix de ses produits. Il répond en parlant, parfois en désordre. Tu relies chaque prix dit au bon produit de <produits>.",
+      "sell = prix de vente, buy = prix d'achat, seulement ce qu'il dit. N'invente et ne calcule aucun nombre. cur = \"$\" ou \"FC\" s'il le dit, sinon \"\". S'il dit un prix pour « tous » ou pour une sorte (« toutes les crèmes »), mets une entrée par produit concerné. S'il donne un pourcentage de bénéfice à ajouter à l'achat, mets-le dans margin (nombre) et laisse sell null.",
+      "Si tu ne sais pas de quel produit il parle, ne mets rien pour lui. unclear = ce que tu n'as pas compris, en 15 mots au plus, sinon \"\".",
+      'Réponds UNIQUEMENT avec un objet JSON : {"set":[{"n":0,"sell":null,"buy":null,"margin":null,"cur":""}],"unclear":""}'].join("\n"),
+    user: `<produits>\n${i.items.map((x, n) => `${n} | ${x.name} | vente : ${x.sell ? `${x.sell} ${x.cur}` : "manque"} | achat : ${x.buy ? `${x.buy} ${x.cur}` : "manque"}`).join("\n")}\n</produits>\n<reponse_du_commercant>\n${i.text}\n</reponse_du_commercant>` };
   if (i.task === "stock") return {
     max: 6000,
     system: [
@@ -326,6 +354,11 @@ export function check(text: string, i: In): Record<string, unknown> {
     case "receipt": return { receipt: checkReceipt(text, i) };
     case "help": return checkHelp(text, i);
     case "ad": return checkAd(text, i);
+    case "xlmap": { const o = parse(text), w = Math.max(...i.rows.map((r) => r.length)), used = new Set<number>(), col = (v: unknown) => { const n = typeof v === "number" ? v : NaN; if (!Number.isInteger(n) || n < 0 || n >= w || used.has(n)) return null; used.add(n); return n; }, h = Number.isInteger(o.header) && o.header >= 0 && o.header < i.rows.length ? o.header : -1, cu = (v: unknown) => (v === "$" || v === "FC" ? v : "");
+      const name = col(o.name); if (name === null && o.mixed !== true) throw new Error("colonnes pas comprises"); return { map: { header: h, name, sell: col(o.sell), buy: col(o.buy), price: col(o.price), qty: col(o.qty), cat: col(o.cat), curSell: cu(o.curSell), curBuy: cu(o.curBuy), mixed: o.mixed === true } }; }
+    case "xlrows": { const o = parse(text), seen = new Set<number>(), rows: unknown[] = []; for (const r of Array.isArray(o.rows) ? o.rows : []) { const n = Number(r?.n); if (!Number.isInteger(n) || n < 0 || n >= i.rows.length || seen.has(n)) continue; const name = str(r.name, 80); if (!name) continue; seen.add(n); const known = new Set(numbers(i.rows[n])), v = (x: unknown) => (typeof x === "number" && x >= 0 && known.has(String(x)) ? x : null);
+        const buy = v(r.buy), sell = v(r.sell); rows.push({ n, name, buy, sell, qty: v(r.qty), cur: r.cur === "$" || r.cur === "FC" ? r.cur : "", cat: i.cats.includes(r.cat) ? r.cat : "", unsure: r.unsure === true || (r.buy != null && buy === null) || (r.sell != null && sell === null) }); } return { rows }; }
+    case "xlask": { const o = parse(text), known = new Set(numbers(i.text)), set: unknown[] = [], seen = new Set<number>(), v = (x: unknown) => (typeof x === "number" && x > 0 && known.has(String(x)) ? x : null); for (const r of (Array.isArray(o.set) ? o.set : []).slice(0, 150)) { const n = Number(r?.n); if (!Number.isInteger(n) || n < 0 || n >= i.items.length || seen.has(n)) continue; const sell = v(r.sell), buy = v(r.buy), margin = v(r.margin); if (sell === null && buy === null && margin === null) continue; seen.add(n); set.push({ n, sell, buy, margin, cur: r.cur === "$" || r.cur === "FC" ? r.cur : "" }); } return { set, unclear: str(o.unclear, 200) }; }
     case "address": { const a = checkAddress(parse(text), i.text); if (!a) throw new Error("adresse vide"); return { address: a }; }
     case "chat": return checkChat(text, i);
     case "why": return { answer: text, flagged: flagged(text, `${i.facts}\n${i.today}`) };

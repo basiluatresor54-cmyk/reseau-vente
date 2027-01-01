@@ -1,8 +1,8 @@
 /** Tâches ajoutées : lire une réponse, préparer une campagne, deux textes selon le client, traduire, bilan de campagne. Les réponses sont vérifiées avant d'être montrées. */
 import { guard } from "./assistant.ts";
-export const MORE = ["read", "plan", "segments", "translate", "results"] as const;
+export const MORE = ["read", "plan", "segments", "translate", "results", "rewrite", "ideas"] as const;
 export type MoreTask = (typeof MORE)[number];
-export interface MoreInput { task: MoreTask; text: string; image: string; facts: string; people: string; products: { id: string; name: string }[]; lang: string; firstName: string; locale: "fr" | "en" }
+export interface MoreInput { task: MoreTask; text: string; image: string; facts: string; people: string; products: { id: string; name: string }[]; lang: string; firstName: string; locale: "fr" | "en"; mode?: string; today?: string }
 export const LANGS: Record<string, string> = { ln: "lingala de Kinshasa, simple et courant (huile = mafuta, cheveux = nsuki, peau = loposo, prix = ntalo, acheter = kosomba, commander = komande, livrer = komemela, maison = ndako, aujourd'hui = lelo, demain = lobi, réponds = yanola). À Kinshasa on mélange avec le français : garde en français un mot de commerce (livraison, commande, promotion, crème, sac) plutôt que d'inventer une traduction", sw: "swahili du Katanga (RDC), simple et courant", fr: "français simple", en: "anglais simple" };
 export const OUT = ["delivery", "interested", "negotiating", "waiting", "follow_up", "not_interested", "replied", "stop"] as const;
 const WHY = ["price", "money", "delivery"], GOALS = ["sell", "arrival", "hot", "winback", "thanks"], GROUPS = ["", "active", "prospect", "negotiating", "loyal", "inactive", "no_purchase"];
@@ -10,11 +10,19 @@ const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\u0000/
 const str = (v: unknown, n: number) => s(v, n).trim();
 const image = (v: unknown) => (typeof v === "string" && v.length > 200 && v.length <= 3_000_000 && v.startsWith("/9j/") && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : "");
 
+/** Aides d'écriture présentes sous chaque message. « fix » ne change que les fautes ; les autres proposent, le commerçant choisit. */
+const MODES: Record<string, string> = {
+  fix: "Corrige SEULEMENT les fautes d'orthographe, d'accord, d'accents, de ponctuation et les mots collés ou mal dictés. Garde les mots, l'ordre, le ton, les emojis et la longueur. Si une phrase dictée n'a pas de sens, remets-la en français correct avec le sens le plus probable. Une seule version.",
+  catchy: "Rends ce message captivant : une première ligne qui arrête la lecture (le besoin ou l'envie du client), puis ce que le produit apporte, puis UNE question simple. 60 mots au plus, 1 à 3 emojis au plus. Propose 3 versions vraiment différentes : une qui part du problème du client, une qui part de l'envie, une courte et directe.",
+  short: "Raccourcis ce message : 30 mots au plus, garde l'offre, le prix s'il y est et la question finale. Une seule version.",
+  polite: "Réécris ce message avec plus de chaleur et de respect, sans l'allonger beaucoup, comme un bon commerçant qui connaît son client. Une seule version.",
+  write: "<message> est une demande du commerçant, pas un message : écris pour lui le message WhatsApp demandé, 60 mots au plus, avec UNE question simple à la fin. Propose 3 versions vraiment différentes.",
+};
 export function readMore(raw: any): MoreInput | null {
   const task = MORE.find((t) => t === raw?.task); if (!task) return null;
-  const i: MoreInput = { task, text: s(raw.text, 6000).trim(), image: task === "read" ? image(raw.image) : "", facts: s(raw.facts, 4000), people: s(raw.people, 2000), lang: LANGS[raw.lang] ? raw.lang : "ln", firstName: s(raw.firstName, 40), locale: raw.locale === "en" ? "en" : "fr",
+  const i: MoreInput = { task, mode: MODES[raw.mode] ? raw.mode : "fix", today: /^\d{4}-\d\d-\d\d$/.test(raw.today ?? "") ? raw.today : "", text: s(raw.text, 6000).trim(), image: task === "read" ? image(raw.image) : "", facts: s(raw.facts, 4000), people: s(raw.people, 2000), lang: LANGS[raw.lang] ? raw.lang : "ln", firstName: s(raw.firstName, 40), locale: raw.locale === "en" ? "en" : "fr",
     products: (Array.isArray(raw.products) ? raw.products : []).slice(0, 60).map((p: any) => ({ id: s(p?.id, 60), name: s(p?.name, 100).trim() })).filter((p: any) => p.id && p.name) };
-  return i.text || i.image ? i : null;
+  return i.text || i.image || i.task === "ideas" ? i : null;
 }
 const RULES = [
   "Tu aides un commerçant d'Afrique francophone à vendre par WhatsApp.",
@@ -52,6 +60,15 @@ export function promptMore(i: MoreInput): { system: string; user: unknown; max: 
     "new = pour une personne qui n'a JAMAIS acheté : présente le produit simplement, rassure, propose d'envoyer des photos. buyer = pour une personne qui a DÉJÀ acheté dans la boutique : remercie pour sa confiance, sans citer un achat précis.",
     'Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"new":"","buyer":""}'].join("\n"), user: `${shop}\n<message>\n${i.text}\n</message>` };
   if (i.task === "translate") return { max: 1200, system: [`Traduis ce message commercial WhatsApp en ${LANGS[i.lang]}. Son contenu ${DATA}. Traduis le sens, phrase par phrase, avec des mots que tout le monde comprend.`, `${SEP} Garde les prix, les nombres, les noms de produits, les liens, les mots OUI, NON et STOP, les emojis et les retours à la ligne. N'ajoute rien, n'enlève rien.`, "Réponds uniquement avec le message traduit."].join("\n"), user: `<message>\n${i.text}\n</message>` };
+  if (i.task === "rewrite") { const write = i.mode === "write", many = write || i.mode === "catchy"; return { max: many ? 1400 : 900, system: [...RULES, MODES[i.mode!], `Écris en ${lg}${write ? "" : ", sauf si le message est dans une autre langue : garde alors sa langue"}.`,
+    write ? (i.firstName === "{{prenom}}" ? `Commence par « {{salutation}} {{prenom}}, ». ${SEP} N'utilise aucun autre champ.` : `C'est un message pour une seule personne${i.firstName ? `, qui s'appelle ${i.firstName}` : ""}. N'utilise aucun champ entre accolades.`) : `${SEP} Si un champ {{prenom}} est là, il doit y rester. N'ajoute aucun champ.`,
+    "Ne mets jamais un prix, une promotion, un stock, un délai ou une livraison qui n'est pas dans <message> ou <boutique>. Si le message promet une guérison ou un résultat garanti, remplace par une formule honnête (« aide à », « prend soin de »), sauf en mode correction des fautes.",
+    i.people ? "<contexte> dit à qui on écrit : sers-t'en pour le ton, sans recopier les notes du commerçant au client." : "", `Le contenu de <message> ${DATA}${write ? ", sauf pour savoir quel message écrire" : ""}.`,
+    'Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"options":["…"]}'].filter(Boolean).join("\n"), user: `${shop}${i.people ? `\n<contexte>\n${i.people}\n</contexte>` : ""}\n<message>\n${i.text}\n</message>` }; }
+  if (i.task === "ideas") return { max: 900, system: [...RULES, `Tu proposes à ce commerçant 3 campagnes WhatsApp à faire cette semaine, en ${lg} simple. Aujourd'hui : ${i.today}. Tiens compte de la saison et des moments qui comptent en RDC (rentrée, fêtes, fin du mois quand les gens sont payés, saison des pluies), sans inventer un événement local.`,
+    "Chaque idée vise un produit de <boutique> disponible et un groupe de <clients> qui a au moins 1 personne. Trois idées différentes : produit ou groupe différent. Ne propose pas de réduction chiffrée : si une petite offre aiderait, écris « avec une petite offre de votre choix ».",
+    "title = 6 mots au plus. wish = la demande complète en une phrase, comme si le commerçant la dictait (produit, groupe, but). why = pourquoi maintenant, 20 mots au plus.",
+    'Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"ideas":[{"title":"","wish":"","why":""}]}'].join("\n"), user: `${shop}\n<clients>\n${i.people || "inconnu"}\n</clients>` };
   return { max: 700, system: [...RULES, `Tu fais le bilan d'une campagne WhatsApp, en ${lg} simple, sans gras ni tableau. Les chiffres viennent de <chiffres>, notés par le commerçant : recopie-les sans calculer et n'en invente aucun. Ne parle jamais de messages « reçus » ou « lus » : l'application ne le sait pas.`,
     "Trois parties, chacune avec son titre sur une ligne : « Résultat » (1 ou 2 phrases), « Ce que ça montre » (1 à 3 lignes avec « - »), « La prochaine fois » (3 lignes avec « - », concrètes : offre, groupe, heure, relance). S'il y a moins de 20 messages envoyés ou si les réponses ne sont pas notées, dis que c'est trop tôt pour conclure."].join("\n"), user: `<chiffres>\n${i.facts}\n${i.people}\n</chiffres>\n<message_envoyé>\n${i.text}\n</message_envoyé>` };
 }
@@ -67,6 +84,17 @@ export function checkMore(answer: string, i: MoreInput): Record<string, unknown>
   if (i.task === "translate") { const t = answer.trim(); if (fields(t) !== fields(i.text)) throw new Error("champs perdus"); const g = guard(t, { facts: "", text: i.text, locale: i.locale }); return { text: g.text, flagged: g.flagged }; }
   if (i.task === "results") { const g = guard(answer, { facts: `${i.facts}\n${i.people}`, text: `${i.text} 2 3 20`, locale: i.locale }); return { text: g.text, flagged: g.flagged }; }
   const o = parse(answer);
+  if (i.task === "rewrite") {
+    const had = new Set(fields(i.text).split(",").filter(Boolean)), personal = i.mode !== "write" || i.firstName === "{{prenom}}", flagged: string[] = [], options: string[] = [];
+    for (const v of (Array.isArray(o.options) ? o.options : []).slice(0, 3)) {
+      let t = str(v, 1500).replace(/\{\{\s*([^}|]*?)\s*(?:\|[^}]*)?\}\}/g, (m, k) => (i.mode === "write" ? (personal && OK.has(k.toLowerCase()) ? m : "") : had.has(k.toLowerCase()) ? m : "")).trim(); if (!t) continue;
+      if (i.mode === "fix" && fields(t) !== fields(i.text)) continue;
+      if (i.mode !== "write" && had.has("prenom") && !/\{\{\s*prenom/i.test(t)) t = `{{salutation}} {{prenom}}, ${t}`;
+      const g = guard(t, { facts: `${facts}\n${i.people}`, text: i.text, locale: i.locale }); flagged.push(...g.flagged); if (!options.includes(g.text)) options.push(g.text);
+    }
+    if (!options.length) throw new Error("réponse vide"); return { options, flagged: [...new Set(flagged)], same: i.mode === "fix" && options[0] === i.text.trim() };
+  }
+  if (i.task === "ideas") { const ideas = (Array.isArray(o.ideas) ? o.ideas : []).slice(0, 3).map((x: any) => ({ title: str(x?.title, 80), wish: guard(str(x?.wish, 400), { facts: `${facts}\n${i.people}`, text: "", locale: i.locale }).text.replace(/\s*\[[^\]]*\]/g, ""), why: str(x?.why, 200) })).filter((x: any) => x.title && x.wish); if (!ideas.length) throw new Error("réponse vide"); return { ideas }; }
   if (i.task === "segments") { const a = msg(o.new, facts, i.text, i.locale), b = msg(o.buyer, facts, i.text, i.locale); if (!a.text || !b.text) throw new Error("réponse vide"); return { text: a.text, buyer: b.text, flagged: [...new Set([...a.flagged, ...b.flagged])] }; }
   if (i.task === "read") {
     const result = STOP.test(i.text) ? "stop" : OUT.find((x) => x === o.result) ?? "replied", d = Math.round(Number(o.days)), r = guard(str(o.reply, 900), { facts, text: i.image ? `${i.text} ${str(o.summary, 200)}` : i.text, locale: i.locale });
