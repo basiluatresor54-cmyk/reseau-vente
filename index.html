@@ -6244,7 +6244,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = 'b4332ee6e2';
+const APP_BUILD = 'c9f5c43314';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13595,7 +13595,7 @@ body.authon #wm{display:none}
   const EX = ["Combien j'ai gagné cette semaine ?", 'Quel livreur me doit le plus ?', 'Quels produits se vendent le mieux ce mois ?', 'Quels produits vont bientôt manquer ?', 'Comment va ce mois par rapport au mois passé ?'];
   A.iaask = async q0 => { if(!boss()){ toast("Réservé au patron et au gérant"); return; }
     sheet("Demander à l'IA", `<p class="note" style="margin-bottom:8px">Posez une question sur votre boutique. L'IA de Claude répond avec vos chiffres.</p>
-      <textarea id="iaQ" rows="2" maxlength="500" placeholder="Ex : Combien j'ai gagné cette semaine ?">${esc(typeof q0 === 'string' ? q0 : '')}</textarea>
+      <div class="f"><textarea id="iaQ" rows="2" maxlength="500" placeholder="Ex : Combien j'ai gagné cette semaine ?">${esc(typeof q0 === 'string' ? q0 : '')}</textarea></div>
       <div class="chips" style="flex-wrap:wrap;margin:8px 0">${EX.map(x => `<button class="chip iaEx">${esc(x)}</button>`).join('')}</div>
       <button class="btn primary block" id="iaGo">Demander</button><div id="iaOut" style="margin-top:12px"></div><p class="note" id="iaLeft" style="margin-top:8px"></p>`);
     const Q = $('#iaQ'), out = $('#iaOut'), go = $('#iaGo');
