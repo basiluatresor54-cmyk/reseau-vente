@@ -22,6 +22,7 @@
     more.forEach(x => { $('#xadd').click(); const n = $('#xlines').querySelectorAll('[data-xk=pid]').length - 1, q = k => $('#xlines').querySelector(`[data-xi="${n}"][data-xk=${k}]`); q('pid').value = x.pid; fire(q('pid'), 'change'); q('qty').value = x.qty; fire(q('qty'), 'input'); if(x.price != null){ q('price').value = x.price; fire(q('price'), 'input'); } });
     E.loc.value = o.liv || ''; fire(E.loc, 'change'); E.client.value = o.client || ''; E.phone.value = o.phone || ''; E.addr.value = o.addr || ''; if(o.date) E.ddate.value = o.date; if(o.time) E.dtime.value = o.time; if(o.note) E.note.value = o.note; fire(E.addr, 'input');
     PEND = {f, after}; if(go) setTimeout(() => { if(document.getElementById('mf') === f) f.requestSubmit(); }, 150); }
+  window.__rp = {drive, pick};
   const sc = window.onSaleCreated; window.onSaleCreated = function(rec){ const P = PEND; PEND = null; try{ if(P && P.after && document.getElementById('mf') === P.f) P.after(rec); }catch(e){ console.error(e); } return sc ? sc.apply(this, arguments) : undefined; };
 
   /* 1) Commande rapide */
