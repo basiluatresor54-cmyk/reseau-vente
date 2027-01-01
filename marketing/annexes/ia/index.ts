@@ -1,4 +1,4 @@
-import { buildPrompt, check, readInput, takeTask, weight } from "./logic.ts";
+import { buildPrompt, check, messagesOf, readInput, takeTask, weight } from "./logic.ts";
 
 /** IA de Réseau & Vente : commandes, questions, photos de stock et de reçus, aide, bilan du soir, textes de publicité.
     Sans secret ANTHROPIC_API_KEY elle est éteinte : rien n'est simulé, rien n'est facturé. Les photos ne sont jamais gardées. */
@@ -25,7 +25,7 @@ export async function handler(req: Request): Promise<Response> {
   let tin = 0, tout = 0;
   try {
     const p = buildPrompt(input), r = await fetch(env("AI_URL", "https://api.anthropic.com/v1/messages"), { method: "POST", signal: AbortSignal.timeout(90_000), headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
-      body: JSON.stringify({ model: env("AI_MODEL", "claude-haiku-5-5"), max_tokens: p.max, thinking: { type: "disabled" }, system: p.system, messages: [{ role: "user", content: p.user }] }) });
+      body: JSON.stringify({ model: env("AI_MODEL", "claude-haiku-5-5"), max_tokens: p.max, thinking: { type: "disabled" }, system: p.system, messages: messagesOf(input, p.user) }) });
     if (!r.ok) { const why = await r.text(); console.error("ai", r.status, why.slice(0, 200)); await done(0, 0, false); return json({ error: r.status === 401 || r.status === 403 ? "ai_key" : /credit balance/i.test(why) ? "ai_credit" : "ai_unavailable" }, 502); }
     const d: any = await r.json(), text = (d.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
     tin = d.usage?.input_tokens ?? 0; tout = d.usage?.output_tokens ?? 0;
