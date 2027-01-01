@@ -25,10 +25,10 @@ export async function handler(req: Request): Promise<Response> {
   let tin = 0, tout = 0;
   try {
     const p = buildPrompt(input), r = await fetch(env("AI_URL", "https://api.anthropic.com/v1/messages"), { method: "POST", signal: AbortSignal.timeout(90_000), headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
-      body: JSON.stringify({ model: env("AI_MODEL", "claude-haiku-5-5"), max_tokens: p.max, thinking: { type: "disabled" }, system: p.system, messages: messagesOf(input, p.user) }) });
+      body: JSON.stringify({ model: env("AI_MODEL", "claude-haiku-5-5"), max_tokens: p.max, thinking: { type: "disabled" }, system: p.fixed ? [{ type: "text", text: p.fixed, cache_control: { type: "ephemeral" } }, { type: "text", text: p.system }] : p.system, messages: messagesOf(input, p.user) }) });
     if (!r.ok) { const why = await r.text(); console.error("ai", r.status, why.slice(0, 200)); await done(0, 0, false); return json({ error: r.status === 401 || r.status === 403 ? "ai_key" : /credit balance/i.test(why) ? "ai_credit" : "ai_unavailable" }, 502); }
     const d: any = await r.json(), text = (d.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
-    tin = d.usage?.input_tokens ?? 0; tout = d.usage?.output_tokens ?? 0;
+    tin = Math.round((d.usage?.input_tokens ?? 0) + 1.25 * (d.usage?.cache_creation_input_tokens ?? 0) + .1 * (d.usage?.cache_read_input_tokens ?? 0)); tout = d.usage?.output_tokens ?? 0;
     if (d.stop_reason === "max_tokens") { await done(tin, tout, false); return json({ error: "too_long" }, 502); }
     if (!text || d.stop_reason === "refusal") throw new Error(`réponse ${d.stop_reason}`);
     const out = check(text, input); await done(tin, tout, true); return json({ ...out, left });

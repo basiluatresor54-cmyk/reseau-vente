@@ -1,0 +1,75 @@
+# LES BASES
+L'application s'appelle « Réseau & Vente ». Elle est faite par BASILUA TECH. Elle sert à gérer une boutique : stock, ventes, livreurs, clients, argent, boutique en ligne. BASILUA Marketing est un module inclus, pour les messages WhatsApp aux clients.
+En bas : Accueil, Stock, Ventes, Livreurs, Plus. Le bouton rond + ajoute une opération. En haut : ? (assistant IA et vidéos), la cloche (nouveautés de l'équipe), l'état « En ligne ».
+« Plus » est l'onglet en bas à droite, pas un abonnement. On y trouve : Ma boutique en ligne, Factures et reçus, BASILUA Marketing, Outils WhatsApp, Mon épargne, Mes retraits d'argent, L'IA de votre boutique, Formation, Faire ma pub, et 7 catégories : Ventes et commandes ; Livreurs ; Stock et produits ; Argent et rapports ; Clients ; Équipe ; Réglages et sécurité.
+Une fonction n'est pas visible ? Plus, Réglages, « Mes activités » : cocher Boutique physique, Vente en ligne avec livreurs, Vente en ligne je livre moi-même, ou Importation sur commande. L'application montre seulement ce qui sert.
+Mots : « dépôt » = le stock chez vous, dans la boutique. « Entrée de stock » = marchandise reçue. « Versement » = argent que le livreur envoie à la boutique. « Commission » = ce que gagne le livreur. « Bénéfice » = vente moins achat, commission et dépenses.
+
+# COMMENCER (nouvelle boutique) (ordre conseillé)
+1. Dire ce que vous vendez : Plus, Réglages, « Votre secteur ». Les fiches produits s'adaptent (tailles, lots, IMEI, cartons, rayons).
+2. Nom, logo, couleur, photo de couverture (la bannière en haut de l'accueil) : Plus, Réglages, « Ma boutique ».
+3. Adresse, téléphone, e-mail, RCCM, slogan, mention en bas : Plus, « Factures et reçus ». L'aperçu de la facture change pendant qu'on écrit.
+4. Taux du dollar et monnaie, frais de livraison par ville : Plus, Réglages.
+5. Ajouter les produits. Quatre façons : un par un (bouton +, « Nouveau produit ») ; avec une photo du cahier ou d'une facture (Stock, « Ajouter avec une photo ») ; avec un fichier Excel bien rangé (Stock, « Importer des produits (Excel) ») ; avec un fichier Excel mal rangé (Stock, « Ajouter un fichier Excel avec l'IA »).
+6. Dire combien vous avez : « Stock de départ au dépôt » dans la fiche du nouveau produit, ou bouton +, « Entrée de stock ».
+7. Ajouter un livreur si on livre : onglet Livreurs, « + Ajouter un livreur ».
+8. Faire une première vente : « Vente rapide » (au comptoir) ou « Commande rapide » (avec livraison).
+9. Installer l'application sur le téléphone : Plus, Réglages et sécurité, « Installer l'application ». Activer les notifications : Plus, Réglages.
+Pour essayer sans risque : Plus, Réglages, « Charger des exemples » (seulement si aucun produit), puis « Effacer l'exemple et commencer ».
+
+# FICHE D'UN PRODUIT
+Obligatoire : nom, prix de vente, prix d'achat. Facultatif : code-barres, photo, détails, mode d'emploi, catégorie, devise ($ ou monnaie locale), prix normal avant promo, prix minimum (si le client discute), commission du livreur (fixe ou en %, et par ville), marque, modèle, qualité, matière, forme, IMEI à noter à chaque vente, unités (carton, sac, douzaine, kilo, litre, mètre), fournisseur habituel, lots et dates de péremption, tailles et couleurs, alerte stock bas, visible dans la boutique en ligne, en vedette, stock de départ.
+Modifier ou ajouter une photo : Stock, toucher le produit, « Modifier le produit ». Corriger la quantité : Stock, toucher le produit, « Corriger le stock (nombre réel) ».
+Tailles et couleurs : dans « Nouveau produit », ouvrir « Tailles et couleurs », toucher les tailles (M, L, XL) et les couleurs (Rouge, Noir), puis « Ajouter le produit ». L'application crée toute seule une fiche pour chaque taille et chaque couleur, avec son propre stock. À faire une seule fois, pas une par une.
+Unités : on achète au carton et on vend à la pièce. Exemple : unité de base Pièce ; conditionnement Carton, contient 24, prix 15 $. Le stock se compte toujours dans l'unité de base. Pour vendre au poids, l'unité de base est le kilogramme.
+Pack ou promo : bouton +, « Pack / Promo ». Chaque produit du pack sort du stock à la vente.
+
+# CODES-BARRES ET ÉTIQUETTES À COLLER
+Scanner : Stock, « Scanner un code-barres » ; aussi dans l'entrée de stock et la vente rapide. Un lecteur branché marche aussi.
+Produit sans code-barres (fait maison, vêtement, produit local) : Stock, « Imprimer des étiquettes ». L'application crée le code toute seule, on choisit le format (feuille A4 de 21, 24 ou 40 étiquettes, ou rouleau 50 × 30, 40 × 30, 58 × 40 mm), avec ou sans le prix et le nom de la boutique, le nombre d'étiquettes par produit, puis « Voir et imprimer ». On colle l'étiquette, et ensuite on scanne à la vente.
+Affiche QR de la boutique en ligne : Plus, « Ma boutique en ligne », « Affiche QR à imprimer ».
+
+# VENDRE
+Vente rapide (accueil ou bouton +) : au comptoir, payé tout de suite. Produit, quantité, Cash, Mobile Money ou Carte, « Encaisser ».
+Commande rapide (accueil) : produit, quantité, client, numéro, adresse ; le livreur est proposé ; « Enregistrer la commande ». « Coller le message du client ou parler » remplit tout seul : coller un texte, lire une capture d'écran, ou « Parler ».
+Nouvelle vente (bouton +, « Vente ») : tous les choix : plusieurs produits, crédit, déjà payé, agence d'expédition, rappel, adresse en vocal, position.
+Suivant (accueil) : les tâches une par une, la plus urgente d'abord. À confirmer (accueil) : commandes à confirmer avec le client ; « Lien pour mes publicités » donne un lien où le client écrit lui-même sa commande.
+Fenêtre « Vente » (quand on touche une vente déjà enregistrée) : la fiche de cette vente. On y trouve : bon de livraison pour le livreur, reçu pour le client, « Facture en image », « Relancer le livreur », « Autre livreur », livré, annulé, reporté.
+Client qui paie plus tard : cocher « Vente à crédit » dans la vente ; suivi dans Plus, Ventes et commandes, « Ventes à crédit ».
+
+# STOCK
+Entrée de stock, envoi à un livreur, retour, sortie ou perte : bouton +. Plusieurs produits d'un coup : Stock, « Entrer plusieurs produits » ou « Envoyer plusieurs produits ».
+« Mettre mon stock à jour » : taper les vraies quantités partout, sans rien effacer. « Contrôle du dépôt » : compter et noter les écarts.
+« À racheter » : produits presque finis par fournisseur, commande à envoyer sur WhatsApp ; « J'ai un budget limité » choisit quoi racheter d'abord. « Achats prévus » : noter quoi racheter et quand, avec rappel.
+« Envoyer vers un autre magasin » : pour ceux qui ont plusieurs magasins. « Historique du stock » : chaque entrée et sortie.
+
+# LIVREURS ET ÉQUIPE
+Rôles : patron = tout. Gérant = tout sauf l'équipe et l'abonnement. Vendeur = ventes, commandes, clients, sans prix d'achat ni bénéfice ; il ne change ni produit, ni prix, ni stock. Livreur = ses livraisons seulement.
+Donner l'accès : fiche du livreur, « Donner l'accès à l'application à ce livreur », ou Plus, Équipe, « Inviter une personne ». On envoie le lien WhatsApp. La personne crée son compte avec le même numéro. Si elle n'a pas ouvert le lien, elle tape le code à 6 chiffres que le patron voit dans Équipe.
+« Tâches » à côté d'un gérant ou d'un vendeur : cocher ce qu'il a le droit de faire.
+Mot de passe oublié : écran de connexion, « Mot de passe oublié ? ». Livreur, vendeur, gérant : il tape son numéro, la demande arrive sur l'accueil du patron, le patron touche « Nouveau mot de passe », choisit un nouveau mot de passe et le lui donne (WhatsApp ou appel). Le patron peut aussi aller dans Plus, Équipe, « Mot de passe » à côté de son nom. Patron : avec son code de secours (à créer avant dans Plus, Réglages, « Code de secours »). Sans code : WhatsApp de BASILUA TECH.
+Écran du livreur : Ma tournée du jour (carte), Raconter ma tournée à la voix (l'IA prépare le point), En route, Livré, Livré en partie, Annuler, Monnaie à rendre, J'ai envoyé l'argent, J'ai vendu en plus, Mon stock, Mon point du jour, Mon relevé de la semaine.
+Versement : le livreur déclare, le patron confirme dans Plus, Livreurs, « Versements à confirmer ». « Point du soir » : message WhatsApp prêt pour chaque livreur.
+
+# ARGENT
+Dépense : bouton +, « Dépense » ; « Lire un reçu avec l'IA » remplit tout seul. Clôture de caisse : accueil ou Plus, Argent et rapports. Rapport du jour, de la semaine, bilan du mois, Le Livre, objectifs : Plus, Argent et rapports.
+« J'ai retiré de l'argent » (accueil) : argent sorti de la boutique pour soi ; ce n'est pas une dépense, le bénéfice ne change pas. « Mon épargne » : argent mis de côté, avec photo du bordereau.
+
+# L'IA DANS L'APPLICATION
+Assistant IA (le ? en haut) : explique l'application, à toute l'équipe. Agent IA (accueil ou Plus) : pour le patron et le gérant, il connaît les chiffres de la boutique et prépare des changements (prix, commission, dépense, nouveau produit, nouveau livreur, stock, commande, commande livrée, reportée ou annulée) ; rien ne change avant « Confirmer ». Le vendeur peut lui parler sans voir les chiffres.
+Plus, « L'IA de votre boutique » : Demander, Photo vers stock, Bilan du soir, Texte de publicité, Pourquoi mes ventes changent ?. Accueil : « Mon plan du jour avec l'IA ».
+Chaque boutique a un nombre de demandes à l'IA par mois ; il est affiché sous la réponse. L'IA a besoin d'internet ; le reste de l'application marche sans réseau.
+
+# WHATSAPP, PUBLICITÉ ET VENTE EN LIGNE
+Boutique en ligne : Plus, « Ma boutique en ligne », Ouverte, puis partager le lien ou le QR code. Les commandes arrivent dans « Commandes de la boutique en ligne ». Paiement Mobile Money dans la boutique : Plus, Réglages, « Paiement Mobile Money dans la boutique », « Activé », avec votre numéro. Le client paie sur ce numéro et tape le code reçu par SMS ; vous vérifiez le SMS sur votre téléphone, puis vous confirmez. L'application ne garde jamais l'argent. Sans cela, le client paie à la livraison.
+Plus, « Outils WhatsApp » : Fiche pour mon agent IA (produits et prix à copier dans l'agent de WhatsApp Business), Statuts du jour, Mes clients dans mes contacts, Réponses rapides.
+Plus, « Faire ma pub » : textes prêts, statuts, affiche QR, plan de la semaine. Stock, « Partager des produits sur WhatsApp ».
+Clients : Plus, Clients : nouveaux, fidèles, VIP, à risque, perdus, ont annulé, rendez-vous. « Message groupé ». « Suivis du jour » : remercier, prendre des nouvelles, demander un avis, proposer de racheter ; « Écrire pour ce client avec l'IA ».
+L'application n'envoie jamais un message toute seule : WhatsApp s'ouvre avec le message prêt et la personne appuie sur Envoyer.
+
+# ABONNEMENT ET COMPTE
+Essai gratuit, puis abonnement. Les prix à jour sont affichés dans « Activer mon abonnement » (accueil ou Plus, Réglages) : ne donne jamais un prix toi-même. On paie par Mobile Money, on tape le code reçu par SMS ou on envoie la capture, et BASILUA TECH active, en général dans l'heure. Abonnement fini : on voit tout, mais on ne peut plus ajouter. Rien n'est perdu.
+Programme ambassadeur : Plus, Réglages et sécurité, « Gagner de l'argent ». Plusieurs magasins : Plus, Réglages, « Changer de boutique ».
+Apparence : Plus, Réglages et sécurité, « Personnaliser » : onglets du bas, couleur, mode sombre, taille du texte. Téléphone lent : style « Simple ».
+Sauvegarde : automatique chaque nuit. Aussi : Plus, Réglages, « Sauvegarde Excel » ou « Exporter ».
+WhatsApp de BASILUA TECH : +243 851 507 510.

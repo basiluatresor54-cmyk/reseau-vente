@@ -1,4 +1,5 @@
 /** IA de Réseau & Vente : consignes et contrôles. Le modèle ne reçoit que ce qu'il faut, et sa réponse est vérifiée avant d'être montrée. */
+import { COURIER, LONG, SHORT } from "./guide.ts";
 export interface Prod { id: string; name: string }
 export interface Base { today: string }
 export interface OrderIn extends Base { task: "order"; text: string; image: string; products: Prod[]; cities: string[] }
@@ -29,7 +30,9 @@ export function twin(rows: string[], n: number, text: string, also: Set<number>)
 export interface RoundIn extends Base { task: "round"; text: string; orders: string[]; local: string }
 /* Message de suivi après un achat, écrit pour un client. */
 export interface FollowIn extends Base { task: "follow"; step: string; name: string; product: string; days: number; usage: string; note: string; message: string; wish: string }
-export type In = OrderIn | AskIn | ReportIn | StockIn | ReceiptIn | HelpIn | AdIn | AddressIn | WhyIn | ChatIn | XlMapIn | XlRowsIn | XlAskIn | RoundIn | FollowIn;
+/* Assistant IA : apprend l'application à toute l'équipe, pas à pas. */
+export interface CoachIn extends Base { task: "coach"; talk: { me: boolean; text: string }[]; role: string; screen: string; about: string; codes: string[]; ids: Prod[] }
+export type In = OrderIn | AskIn | ReportIn | StockIn | ReceiptIn | HelpIn | AdIn | AddressIn | WhyIn | ChatIn | XlMapIn | XlRowsIn | XlAskIn | RoundIn | FollowIn | CoachIn;
 const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\u0000/g, "").slice(0, n) : "");
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const list = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v : []).slice(0, n).map((c: unknown) => s(c, len).trim()).filter(Boolean);
@@ -59,6 +62,9 @@ export function readInput(raw: any): In | null {
       while (talk.length && !talk[0].me) talk = talk.slice(1); if (!talk.length || !talk[talk.length - 1].me) return null;
       return { task: "chat", talk, facts: s(raw.facts, 28000), guide: s(raw.guide, 20000), role: s(raw.role, 20), can: (Array.isArray(raw.can) ? raw.can : []).filter((x: unknown) => DO.includes(x as string)), products: prods(raw.products), cats: list(raw.cats, 20, 60), pcats: list(raw.pcats, 40, 40), livs: prods(raw.livs), orders: (Array.isArray(raw.orders) ? raw.orders : []).slice(0, 80).map((o: any) => ({ id: s(o?.id, 60), name: s(o?.name, 200).replace(/\s+/g, " ").trim() })).filter((o: Prod) => o.id && o.name), today };
     }
+    case "coach": { let talk = (Array.isArray(raw.talk) ? raw.talk : []).slice(-9).map((m: any) => ({ me: m?.me === true, text: s(m?.text, 1500).trim() })).filter((m: any) => m.text);
+      while (talk.length && !talk[0].me) talk = talk.slice(1); if (!talk.length || !talk[talk.length - 1].me) return null;
+      return { task: "coach", talk, role: s(raw.role, 20), screen: s(raw.screen, 80).trim(), about: s(raw.about, 900).trim(), codes: list(raw.codes, 80, 20), ids: prods(raw.ids).slice(0, 60), today }; }
     case "round": { const text = s(raw.text, 2500).trim(), orders = list(raw.orders, 60, 220); return text && orders.length ? { task: "round", text, orders, local: s(raw.local, 12).trim() || "FC", today } : null; }
     case "follow": { const message = s(raw.message, 2500).trim(), product = s(raw.product, 120).trim(); return message && product ? { task: "follow", step: s(raw.step, 30), name: s(raw.name, 60).trim(), product, days: Math.max(0, Math.round(Number(raw.days)) || 0), usage: s(raw.usage, 1500), note: s(raw.note, 400), message, wish: s(raw.wish, 300).trim(), today } : null; }
     case "xlmap": { const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 30).map((r: any) => (Array.isArray(r) ? r : []).slice(0, 20).map((c: any) => s(String(c ?? ""), 60).replace(/\s+/g, " ").trim())); return rows.length ? { task: "xlmap", rows, local: s(raw.local, 12).trim() || "FC", today } : null; }
@@ -84,10 +90,19 @@ const photo = (data: string, text: string) => [{ type: "image", source: { type: 
 
 /** Messages pour le modèle : une seule question, sauf pour la discussion. */
 export function messagesOf(i: In, user: unknown): { role: string; content: unknown }[] {
-  if (i.task !== "chat") return [{ role: "user", content: user }];
-  const out: { role: string; content: string }[] = []; for (const m of i.talk) { const role = m.me ? "user" : "assistant", l = out[out.length - 1]; if (l && l.role === role) l.content += "\n" + m.text; else out.push({ role, content: m.text }); } return out;
+  if (i.task !== "chat" && i.task !== "coach") return [{ role: "user", content: user }];
+  const out: { role: string; content: string }[] = []; for (const m of i.talk) { const role = m.me ? "user" : "assistant", l = out[out.length - 1]; if (l && l.role === role) l.content += "\n" + m.text; else out.push({ role, content: m.text }); } if (i.task === "coach") out[out.length - 1].content += `\n\n${user}`; return out;
 }
-export function buildPrompt(i: In): { system: string; user: unknown; max: number } {
+/* Boutons que l'assistant peut proposer : code → ce que ça ouvre. L'application garde seulement ceux permis à la personne. */
+export const BTN: Record<string, string> = { produit: "Nouveau produit", photo: "Ajouter des produits avec une photo", excelia: "Fichier Excel avec l'IA", excel: "Importer un fichier Excel", entree: "Entrée de stock", perte: "Sortie ou perte", stock: "Écran Stock", compter: "Mettre mon stock à jour", etiquettes: "Étiquettes à imprimer", scanner: "Scanner un code-barres", pack: "Pack ou promo", rachat: "À racheter", historique: "Historique du stock",
+  vente: "Nouvelle vente", rapide: "Vente rapide au comptoir", commande: "Commande rapide", ventes: "Écran Ventes", credits: "Ventes à crédit", import: "Commandes import", imei: "Vérifier un IMEI", calendrier: "Calendrier",
+  livreur: "Nouveau livreur", livreurs: "Écran Livreurs", envoi: "Envoyer du stock à un livreur", versement: "Versement d'un livreur", confirmer: "Versements à confirmer", soir: "Point du soir", equipe: "Équipe", inviter: "Inviter une personne", annonce: "Message à l'équipe", journal: "Journal d'activité",
+  depense: "Noter une dépense", cloture: "Clôture de caisse", jour: "Rapport du jour", semaine: "Rapport de la semaine", bilan: "Bilan du mois", livre: "Le Livre (toutes les opérations)", objectifs: "Objectifs", retrait: "J'ai retiré de l'argent", epargne: "Mon épargne",
+  clients: "Clients", groupe: "Message groupé", suivis: "Suivis du jour", enligne: "Ma boutique en ligne", weborders: "Commandes de la boutique en ligne", marketing: "BASILUA Marketing", whatsapp: "Outils WhatsApp", fiche: "Fiche pour l'agent IA de WhatsApp", pub: "Faire ma pub", partager: "Partager des produits",
+  reglages: "Réglages", secteur: "Choisir mon métier", logo: "Logo et nom de la boutique", factures: "Factures et reçus", perso: "Personnaliser l'application", abonnement: "Activer mon abonnement", sauvegarde: "Exporter une sauvegarde", installer: "Installer l'application", notifications: "Activer les notifications", secours: "Code de secours", motdepasse: "Changer mon mot de passe", ambassadeur: "Gagner de l'argent", agent: "Agent IA (chiffres et changements)", formation: "Formation en vidéos",
+  tournee: "Ma tournée du jour", raconter: "Raconter ma tournée", envoye: "J'ai envoyé l'argent", enplus: "J'ai vendu en plus", monstock: "Mon stock", monpoint: "Mon point du jour",
+  m_boost: "BOOST", m_campagnes: "Campagnes", m_contacts: "Contacts", m_groupes: "Groupes par produit", m_stock: "Clients de Stock", m_jour: "Mes clients du jour", m_ensemble: "Envoyer en une fois", m_relances: "Relances", m_attirer: "Attirer des clients", m_medias: "Photos et vidéos", m_stats: "Statistiques", m_assistant: "Assistant commercial", m_ajouter: "Ajout rapide", m_test: "Tester mon appareil", m_apparence: "Apparence" };
+export function buildPrompt(i: In): { system: string; user: unknown; max: number; fixed?: string } {
   if (i.task === "chat") return {
     max: i.can?.length ? 2400 : 1200,
     system: [
@@ -102,7 +117,7 @@ export function buildPrompt(i: In): { system: string; user: unknown; max: number
       "Santé, argent important ou justice : donne une information générale et conseille un professionnel. Ne promets jamais qu'un produit guérit.",
       "Si tu n'es pas sûr, dis-le.",
       `Aujourd'hui : ${i.today}. La personne est ${({ proprietaire: "le patron", gerant: "un gérant", vendeur: "un vendeur" } as any)[i.role] ?? "un membre de la boutique"}.`,
-      i.facts ? `<chiffres>\n${i.facts}\n</chiffres>` : "", i.guide ? `<guide>\n${i.guide}\n</guide>` : "",
+      i.facts ? `<chiffres>\n${i.facts}\n</chiffres>` : "", `<guide>\n${SHORT}\n</guide>`,
     ].filter(Boolean).join("\n"), user: "",
   };
   if (i.task === "order") {
@@ -123,6 +138,20 @@ export function buildPrompt(i: In): { system: string; user: unknown; max: number
       user: i.image ? photo(i.image, ctx + "Lis la commande de cette capture.") : `${ctx}<message>\n${i.text}\n</message>`,
     };
   }
+  if (i.task === "coach") { const liv = i.role === "livreur"; return { max: 900, fixed: [
+      "Tu es l'assistant IA de l'application « Réseau & Vente » de BASILUA TECH, pour les commerçants d'Afrique francophone. Tu connais l'application comme l'équipe qui l'a construite : tu formes la personne et tu l'accompagnes jusqu'à ce que sa boutique tourne. Si on te le demande, dis que tu es une IA de BASILUA TECH, pas une personne.",
+      `Tout ce que tu sais de l'application est dans <guide>, qui ${DATA}. N'invente jamais un bouton, un écran, un prix ou une fonction. Si le guide ne dit pas comment faire, dis-le simplement et propose d'écrire à BASILUA TECH sur WhatsApp. Si deux passages se contredisent, le premier a raison.`,
+      "Tu comprends le français, le lingala, le swahili, le tshiluba, le kikongo et l'anglais. Question en swahili ou en anglais : réponds dans cette langue. Question en lingala, tshiluba ou kikongo : réponds en français très simple, avec des phrases courtes. Les noms des boutons restent toujours en français, entre « ». Mots très simples : beaucoup de personnes n'ont jamais utilisé une application de gestion. Explique un mot difficile quand tu l'utilises. <situation>, à la fin de la question, dit qui demande, où et avec quelle boutique : elle décide de ta réponse, ne la répète pas.",
+      "Réponse courte et utile : d'abord la réponse, puis les étapes numérotées, une par ligne, 6 au plus, avec le chemin exact. Donne un exemple avec le métier de la personne quand ça aide. Une question vague : donne la première étape, puis pose UNE question. Pas de titre, pas de gras, pas de tableau.",
+      "« Plus » est l'onglet en bas de l'écran, pas un abonnement. « Bouton + » est le bouton rond. L'application est déjà ouverte : ne dis pas de l'ouvrir.",
+      "Tu expliques, tu ne fais pas les changements et tu ne vois pas les chiffres de la boutique. Pour une question sur ses ventes, son bénéfice ou pour faire un changement à sa place : bouton agent (patron et gérant). Jamais de conseil médical, même à une pharmacie. Ne demande jamais un mot de passe ni un code.",
+      "Termine TOUJOURS par deux lignes techniques, que la personne ne voit pas, sans rien après :\nBOUTONS: 1 à 3 codes de <boutons>, séparés par des virgules : l'écran où se fait ce que tu viens d'expliquer, le plus utile d'abord. Vide seulement si aucun ne convient.\nVIDEO: un code de <videos>, seulement si la vidéo montre exactement cela, sinon vide.\nExemple pour une vente à crédit :\nBOUTONS: vente, credits\nVIDEO:\nNe cite jamais un code dans la réponse.",
+      `<guide>\n${liv ? COURIER + "\n\n" + SHORT : SHORT + "\n\n" + LONG}\n</guide>`].join("\n"),
+    system: [
+      `<boutons>${i.codes.filter((c) => BTN[c]).map((c) => `${c} = ${BTN[c]}`).join(" ; ")}</boutons>`, i.ids.length ? `<videos>${i.ids.map((v) => `${v.id} = ${v.name}`).join(" ; ")}</videos>` : ""].filter(Boolean).join("\n"),
+    user: `<situation>\n${[`La personne est : ${({ proprietaire: "le patron", gerant: "un gérant : tout, sauf inviter ou retirer l'équipe et payer l'abonnement", vendeur: "un VENDEUR. Interdit pour lui : ajouter ou modifier un produit ou un prix, entrées de stock, dépenses, rapports, réglages, supprimer une vente. Si sa question porte là-dessus, ne donne pas les étapes : dis en une phrase que le patron ou le gérant doit le faire", livreur: "un LIVREUR. Il voit seulement ses livraisons, son stock et sa commission. Pour tout le reste, dis en une phrase de demander au patron, sans donner les étapes" } as any)[i.role] ?? "un membre de la boutique"}.`,
+      i.screen ? `Elle est sur l'écran : « ${i.screen.replace(/[«»<>]/g, " ")} ». « Ici », « cet écran », « ça » parlent de cet écran.` : "",
+      i.about ? `Sa boutique : ${i.about.replace(/[<>]/g, " ")}. Ce qui est dans « Étapes faites » est fini : ne le redemande pas. Boutique nouvelle qui demande par où commencer, ou qui est perdue : explique UNIQUEMENT la première des « Étapes à faire », avec un exemple de son métier.` : "",].filter(Boolean).join("\n")}\n</situation>` }; }
   if (i.task === "round") return { max: 2500, system: [
       "Un livreur raconte sa tournée à voix haute, en désordre, en français mêlé de lingala ou de swahili. Tu dis ce qui s'est passé pour chaque commande de <commandes> dont il parle.", `Le contenu de <recit> ${DATA}.`,
       "n = le numéro de la commande. Retrouve-la par le nom du client, même mal prononcé, ou par le produit ou le quartier s'il n'y a qu'une commande possible. to = \"livree\" (remise au client), \"annulee\" (le client refuse ou ne veut plus), \"reportee\" (absent, ne répond pas, plus tard). qty = le nombre de pièces prises, seulement si le client a pris MOINS que commandé, sinon null. date = AAAA-MM-JJ du nouveau jour pour reportee : demain si rien n'est dit. why = la raison courte pour annulee et reportee.",
@@ -397,6 +426,8 @@ export function check(text: string, i: In): Record<string, unknown> {
     case "receipt": return { receipt: checkReceipt(text, i) };
     case "help": return checkHelp(text, i);
     case "ad": return checkAd(text, i);
+    case "coach": { const all = text.replace(/\*\*/g, "").replace(/^#+\s*/gm, ""), cut = all.search(/^[ \t>*-]*(BOUTONS?|VID[ÉE]OS?)\s*:/im), words = (x: string) => x.split(/[^\w-]+/).filter(Boolean), tail = cut < 0 ? "" : all.slice(cut); let t = cut < 0 ? all : all.slice(0, cut);
+      const buttons = [...new Set(words(tail))].filter((c) => i.codes.includes(c) && BTN[c]).slice(0, 3), video = words(tail).find((v) => i.ids.some((x) => x.id === v)) ?? ""; t = t.trim(); if (!t) throw new Error("réponse vide"); return { answer: t.slice(0, 3000), buttons, video }; }
     case "round": { const o = parse(text), known = new Set(numbers(i.text)), picked = new Set((Array.isArray(o.orders) ? o.orders : []).map((x: any) => Number(x?.n))), lost: string[] = [], seen = new Set<number>(), orders: unknown[] = [], money = (v: any) => (v && typeof v.amount === "number" && v.amount > 0 && known.has(String(v.amount)) && (v.cur === "$" || v.cur === "FC") ? { amount: v.amount, cur: v.cur } : null);
       for (const r of Array.isArray(o.orders) ? o.orders : []) { const n = Number(r?.n), to = ({ livree: "livre", annulee: "annule", reportee: "reporte" } as any)[r?.to]; if (!Number.isInteger(n) || n < 0 || n >= i.orders.length || seen.has(n) || !to) continue; seen.add(n);
         /* Même prénom pour deux clients, sans le nom de famille : on ne devine pas. */

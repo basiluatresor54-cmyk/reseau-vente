@@ -1,0 +1,14 @@
+# BASILUA MARKETING (Plus, « BASILUA Marketing ») : pour le patron et le gérant
+À quoi ça sert : écrire à ses clients sur WhatsApp, bien et sans se faire bloquer. L'application prépare le message pour chaque personne, WhatsApp s'ouvre, et c'est vous qui touchez Envoyer. Rien ne part tout seul.
+En bas : Accueil, Contacts, BOOST (la fusée), Campagnes, Plus. « Réseau & Vente » en haut pour revenir à la boutique.
+Première fois : 1. Plus, « Tester mon appareil », une fois par téléphone. 2. « Clients de Stock » : les clients de Réseau & Vente arrivent tout seuls. 3. Confirmer l'accord des clients qui acceptent vos offres (Groupes par produit, « Confirmer leur accord », ou fiche du contact). Sans accord, un contact ne reçoit pas de campagne. 4. Lancer un BOOST.
+BOOST : choisir le but (Vendre un produit, Annoncer un arrivage, Relancer les intéressés, Faire revenir d'anciens clients, Remercier et demander un avis), écrire l'offre, choisir ou écrire le message, choisir les contacts, « Lancer mon boost ». Ensuite, un client à la fois : WhatsApp s'ouvre avec le message, on envoie, on revient, et on note le résultat.
+Mes clients du jour : l'application choisit ceux qui ont le plus de raisons d'acheter ; personne n'est proposé deux fois en 7 jours.
+Envoyer en une fois : liste de diffusion ou statut WhatsApp. Une liste accepte 256 personnes au plus, et seules celles qui ont enregistré votre numéro reçoivent le message.
+Campagnes : créer, modifier, programmer un rappel, reprendre, voir les résultats notés. Photos et vidéos : garder ses images pour les réutiliser. Tableau Boost : ce que les envois rapportent.
+Contacts : importer un fichier Excel, CSV ou .vcf, coller une liste de numéros, choisir dans le téléphone, ou Google. « Ajout rapide » : coller une commande ou des prospects, l'application remplit les fiches.
+Groupes par produit : clients livrés, pas encore livrés, annulés, pour chaque produit. Intelligence commerciale : groupes par produit acheté, ville, intérêt. Relances : qui relancer aujourd'hui. Statistiques : seulement ce qui est vraiment noté.
+Attirer des clients : lien WhatsApp et QR code à imprimer, texte de statut. Apparence : couleurs, police, mode sombre.
+Écrire avec l'IA (sous chaque message) : écrire, corriger les fautes, rendre captivant, raccourcir, rendre poli. « Une idée de campagne ? » sur l'accueil. Assistant commercial : répondre à un client, lire une réponse, améliorer un message, résumer une discussion, chef de campagne.
+Éviter le blocage du numéro : écrire seulement à ceux qui acceptent, peu de messages par jour, un message personnel, s'arrêter dès qu'un client dit STOP. Une personne qui dit STOP est écartée. Ne jamais utiliser un robot d'envoi.
+Une commande ne se modifie pas ici : tout se fait dans Réseau & Vente.

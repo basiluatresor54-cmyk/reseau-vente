@@ -47,3 +47,6 @@ begin if not private.is_admin() then raise exception 'Accès réservé à BASILU
   if p_rv is null or p_mk is null or p_rv not between 0 and 20000 or p_mk not between 0 and 20000 then raise exception 'Nombre entre 0 et 20000'; end if;
   insert into private.ia_limits values (p_shop, p_rv, p_mk) on conflict (shop_id) do update set rv = excluded.rv, mk = excluded.mk; end $$;
 revoke all on function public.admin_ai_usage(), public.admin_set_ai_limit(uuid, int, int) from public, anon; grant execute on function public.admin_ai_usage(), public.admin_set_ai_limit(uuid, int, int) to authenticated;
+
+-- Chaque matin à 6 h 30 (Kinshasa) ; appliqué en ligne.
+-- select cron.schedule('plan-du-matin', '30 5 * * *', 'select private.plan_matin();');
