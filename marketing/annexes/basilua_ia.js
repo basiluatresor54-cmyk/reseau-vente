@@ -31,7 +31,7 @@
     b.disabled = false; b.textContent = t0;
     if(r.error || !r.order){ if(msg) msg.innerHTML = `<span class="red">${esc(ERR[r.error] || ERR.ai_unavailable)}</span>`; return; }
     const o = r.order; window.__iaOrig = raw; tx.value = orderText(o); go.click();
-    const f = document.getElementById('mf'); if(f){ if(o.date && f.elements.ddate) f.elements.ddate.value = o.date; if(o.time && f.elements.dtime) f.elements.dtime.value = o.time; }
+    const f = document.getElementById('mf'); if(f){ if(o.date && f.elements.ddate) f.elements.ddate.value = o.date; if(o.time && f.elements.dtime) f.elements.dtime.value = o.time; if(window.__iaAdr) window.__iaAdr(f, o.adr); }
     if(msg) msg.insertAdjacentHTML('afterbegin', `<b>Lu par l'IA de Claude.</b> ${o.items && o.items.length ? '' : '<span class="red">Aucun produit reconnu : choisissez-le. </span>'}<button type="button" class="link" id="iaOrig" style="font-size:13px">Revoir le message d'origine</button><br>`);
     const og = document.getElementById('iaOrig'); if(og) og.onclick = () => { tx.value = window.__iaOrig || ''; og.remove(); }; }
   new MutationObserver(() => { const go = document.getElementById('pasteGo'); if(go && !document.getElementById('iaRead') && staff()){ go.insertAdjacentHTML('afterend', `<button type="button" class="btn sm" id="iaRead" title="Pour les messages mélangés : plusieurs produits, adresse longue…">Lire avec l'IA</button>`); document.getElementById('iaRead').onclick = readOrder; } })
