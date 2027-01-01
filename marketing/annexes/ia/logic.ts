@@ -299,7 +299,8 @@ export function checkChat(text: string, i: ChatIn) {
     acts.push({ do: a.do, id: a.id, op, amount: n, unit, unsure });
   }
   if (!acts.length) return { answer: "Je n'ai pas bien compris le changement. Dites-moi le produit, ce qu'il faut changer et le nouveau montant avec la monnaie ($ ou FC)." };
-  return { answer: answer || "Voici le changement. Vérifiez, puis touchez Confirmer.", acts };
+  const lost = raw.length - acts.length;
+  return { answer: (answer || "Voici le changement. Vérifiez, puis touchez Confirmer.") + (lost > 0 ? "\nAttention : une partie de votre demande n'est pas dans cette liste. Redites-la-moi à part." : ""), acts };
 }
 
 export function check(text: string, i: In): Record<string, unknown> {
