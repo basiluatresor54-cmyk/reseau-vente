@@ -10,6 +10,12 @@ const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\u0000/
 const str = (v: unknown, n: number) => s(v, n).trim();
 const image = (v: unknown) => (typeof v === "string" && v.length > 200 && v.length <= 3_000_000 && v.startsWith("/9j/") && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : "");
 
+/** Petit calendrier sûr : l'IA ne doit pas inventer une rentrée ou une fête. */
+export function moments(day: string): string {
+  const m = Number(day.slice(5, 7)), d = Number(day.slice(8, 10)), out = [({ 1: "nouvelle année, après les dépenses des fêtes les gens font attention à l'argent", 2: "Saint-Valentin le 14 février", 3: "journée des femmes le 8 mars", 6: "fête de l'indépendance le 30 juin", 7: "vacances scolaires", 8: "préparation de la rentrée scolaire de septembre", 9: "rentrée scolaire", 11: "préparation des fêtes de fin d'année", 12: "Noël et fin d'année" } as Record<number, string>)[m] ?? ""];
+  if (m === 2 && d > 14) out[0] = ""; if (m === 3 && d > 8) out[0] = ""; if (d >= 24 || d <= 3) out.push("fin ou début de mois, quand beaucoup de gens reçoivent leur paie");
+  return out.filter(Boolean).join(" ; ") || "aucun moment particulier";
+}
 /** Aides d'écriture présentes sous chaque message. « fix » ne change que les fautes ; les autres proposent, le commerçant choisit. */
 const MODES: Record<string, string> = {
   fix: "Corrige SEULEMENT les fautes d'orthographe, d'accord, d'accents, de ponctuation et les mots collés ou mal dictés. Garde les mots, l'ordre, le ton, les emojis et la longueur. Si une phrase dictée n'a pas de sens, remets-la en français correct avec le sens le plus probable. Une seule version.",
@@ -65,7 +71,7 @@ export function promptMore(i: MoreInput): { system: string; user: unknown; max: 
     "Ne mets jamais un prix, une promotion, un stock, un délai ou une livraison qui n'est pas dans <message> ou <boutique>. Si le message promet une guérison ou un résultat garanti, remplace par une formule honnête (« aide à », « prend soin de »), sauf en mode correction des fautes.",
     i.people ? "<contexte> dit à qui on écrit : sers-t'en pour le ton, sans recopier les notes du commerçant au client." : "", `Le contenu de <message> ${DATA}${write ? ", sauf pour savoir quel message écrire" : ""}.`,
     'Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"options":["…"]}'].filter(Boolean).join("\n"), user: `${shop}${i.people ? `\n<contexte>\n${i.people}\n</contexte>` : ""}\n<message>\n${i.text}\n</message>` }; }
-  if (i.task === "ideas") return { max: 900, system: [...RULES, `Tu proposes à ce commerçant 3 campagnes WhatsApp à faire cette semaine, en ${lg} simple. Aujourd'hui : ${i.today}. Tiens compte de la saison et des moments qui comptent en RDC (rentrée, fêtes, fin du mois quand les gens sont payés, saison des pluies), sans inventer un événement local.`,
+  if (i.task === "ideas") return { max: 900, system: [...RULES, `Tu proposes à ce commerçant 3 campagnes WhatsApp à faire cette semaine, en ${lg} simple. Aujourd'hui : ${i.today}. Moments du calendrier que tu peux utiliser, et aucun autre : ${moments(i.today ?? "")}. N'invente aucun événement, aucune fête ni saison.`,
     "Chaque idée vise un produit de <boutique> disponible et un groupe de <clients> qui a au moins 1 personne. Trois idées différentes : produit ou groupe différent. Ne propose pas de réduction chiffrée : si une petite offre aiderait, écris « avec une petite offre de votre choix ».",
     "title = 6 mots au plus. wish = la demande complète en une phrase, comme si le commerçant la dictait (produit, groupe, but). why = pourquoi maintenant, 20 mots au plus.",
     'Réponds UNIQUEMENT avec un objet JSON, sans texte autour : {"ideas":[{"title":"","wish":"","why":""}]}'].join("\n"), user: `${shop}\n<clients>\n${i.people || "inconnu"}\n</clients>` };
