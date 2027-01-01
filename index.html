@@ -6244,7 +6244,7 @@ async function pull(){
   return changed;
 }
 /* ---------- Mise à jour automatique de l'application ---------- */
-const APP_BUILD = '3a29afd332';
+const APP_BUILD = 'abb504fa02';
 let UPD_SHOWN = false;
 // La page est gardée dans le téléphone (ouverture instantanée) : avant de recharger, on y met la nouvelle version
 async function primePage(v){
@@ -13278,11 +13278,15 @@ body.authon #wm{display:none}
 
   /* ===== 5) « Faire ma pub » : tous les outils de pub des vendeurs au même endroit ===== */
   const shopLink = () => { try{ return S.settings.catalog && ONLINE.shop && typeof BOUTIQUE_URL !== 'undefined' ? BOUTIQUE_URL + '?s=' + ONLINE.shop.id : ''; }catch(_){ return ''; } };
+  // Jamais de faux avis ni de fausse rupture : un vrai avis collé ou autorisé par le client, et le vrai stock
+  const PUB_HOLE = '[collez ici le vrai message d’un client]';
+  const pubStock = p => { try{ const st = stockAt(); return Math.floor(isKit(p) ? avail(st, '', p.id) : totalOf(st, p.id) - pendAll(p.id)); }catch(_){ return 0; } };
+  const pubSold = p => { const d = addDays(today(), -6); return Math.round(S.moves.reduce((t, m) => t + (m.type === 'vente' && m.status === 'livre' && m.pid === p.id && mday(m) >= d ? num(m.qty) : 0), 0)); };
   const PUBT = {
     nouv:['Nouveauté', p => `🆕 *NOUVEAU chez ${S.settings.shop || 'nous'} !*\n\n✨ *${p.name}*${p.details ? '\n' + p.details : ''}\n💵 Prix : *${amt(num(p.sell), p.cur)}*\n\n📦 Livraison rapide\n👉 Commandez maintenant !`],
     promo:['Promotion', p => { const pr = promoOf(p); return `🔥 *PROMO${pr ? ' -' + pr + ' %' : ''} !*\n\n*${p.name}*\n${pr ? '❌ Avant : ' + amt(num(p.old), p.cur) + '\n' : ''}✅ Maintenant : *${amt(num(p.sell), p.cur)}*\n\n⏳ Offre limitée, ne ratez pas !\n👉 Écrivez-nous vite pour commander.`; }],
-    stock:['Stock limité', p => `⚠️ *Il ne reste que quelques pièces !*\n\n*${p.name}* — ${amt(num(p.sell), p.cur)}\n\nBeaucoup de clients l'ont déjà pris cette semaine 🙌\n👉 Réservez le vôtre maintenant avant la rupture.`],
-    avis:['Avis client', p => `⭐⭐⭐⭐⭐ *Nos clients sont contents !*\n\n« J'ai reçu ma commande de *${p.name}* rapidement, je recommande ! »\n\n💵 ${amt(num(p.sell), p.cur)}\n👉 À votre tour : commandez aujourd'hui.`],
+    stock:['Stock du moment', p => { const q = pubStock(p), w = pubSold(p); return `📦 *${p.name}*${q > 0 && q <= 10 ? `\n\n⚠️ Il reste *${q} pièce${q > 1 ? 's' : ''}*.` : ''}${w >= 3 ? `\n✅ ${w} pièces vendues cette semaine.` : ''}\n\n💵 Prix : *${amt(num(p.sell), p.cur)}*\n👉 Écrivez-nous pour commander.`; }],
+    avis:['Avis client', p => { const a = (window.__avisOk ? window.__avisOk(p.id) : [])[0]; return `⭐ *Un client nous a écrit*\n\n« ${a ? a.x : PUB_HOLE} »${a ? `\n${'⭐'.repeat(a.r)} (${a.r} sur 5)` : ''}\n\n*${p.name}* : ${amt(num(p.sell), p.cur)}\n👉 Écrivez-nous pour commander.`; }],
     quest:['Question au public', p => `❓ *Petite question :*\n\nVous cherchez ${/^[aeiouyh]/i.test(p.name) ? "de l'" : 'du '}*${p.name}* de qualité, à bon prix et livré chez vous ?\n\nRépondez « OUI » en commentaire ou en message 👇 et on vous explique tout !\n💵 ${amt(num(p.sell), p.cur)}`]
   };
   const WEEK = [['Lundi', 'nouv'], ['Mardi', 'promo'], ['Mercredi', 'avis'], ['Jeudi', 'quest'], ['Vendredi', 'stock'], ['Samedi', 'promo'], ['Dimanche', 'avis']];
@@ -13300,13 +13304,15 @@ body.authon #wm{display:none}
     sheet('Texte de pub · ' + PUBT[k][0], `${field('Produit', `<select id="ptP">${P.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`)}
       <div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${Object.entries(PUBT).map(([kk, [l]]) => `<button class="chip ${kk === k ? 'on' : ''}" data-pk="${kk}">${esc(l)}</button>`).join('')}</div>
       ${field('Message (vous pouvez le modifier)', `<textarea id="ptT" rows="11"></textarea>`)}
+      <p class="note" id="ptNo" hidden style="margin:-4px 0 10px;color:var(--bad,#dc2626);font-weight:650"></p>
       <a class="btn wa block" id="ptWa" href="#" target="_blank" rel="noopener">${ico('wa')} Envoyer sur WhatsApp (statut ou groupe)</a>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" id="ptCopy">Copier (pour Facebook)</button>${navigator.share ? '<button class="btn" style="flex:1" id="ptShare">Partager…</button>' : ''}</div>
       <button class="link" style="margin-top:10px" data-a="pubhub">‹ Faire ma pub</button>`);
     let cur = k; const T = $('#ptT'), sel = $('#ptP');
-    const upd = () => { T.value = pubText(cur, prod(sel.value)); link(); }, link = () => { $('#ptWa').href = 'https://wa.me/?text=' + encodeURIComponent(T.value); };
+    const upd = () => { T.value = pubText(cur, prod(sel.value)); link(); }, link = () => { const hole = T.value.includes(PUB_HOLE), zero = cur === 'stock' && pubStock(prod(sel.value)) <= 0, no = $('#ptNo'); no.hidden = !hole && !zero; no.textContent = hole ? 'Collez d’abord le vrai message d’un client, avec son accord. Un faux avis fait perdre la confiance.' : zero ? 'Ce produit est à 0 dans votre stock. Mettez le stock à jour avant de publier.' : '';
+      for(const k of ['#ptWa', '#ptCopy', '#ptShare']){ const b = $(k); if(b){ b.style.opacity = hole ? .45 : ''; b.style.pointerEvents = hole ? 'none' : ''; if(hole) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); } } $('#ptWa').href = hole ? '#' : 'https://wa.me/?text=' + encodeURIComponent(T.value); };
     sel.onchange = upd; T.oninput = link; document.querySelectorAll('#shb [data-pk]').forEach(b => b.onclick = () => { cur = b.dataset.pk; document.querySelectorAll('#shb [data-pk]').forEach(x => x.classList.toggle('on', x === b)); upd(); });
-    $('#ptCopy').onclick = () => copyText(T.value); if($('#ptShare')) $('#ptShare').onclick = () => navigator.share({text:T.value}).catch(() => {}); upd(); };
+    $('#ptCopy').onclick = () => { if(!T.value.includes(PUB_HOLE)) copyText(T.value); }; if($('#ptShare')) $('#ptShare').onclick = () => { if(!T.value.includes(PUB_HOLE)) navigator.share({text:T.value}).catch(() => {}); }; upd(); };
   try{ if(typeof ACT_PERM !== 'undefined') ['pubhub', 'pubtext', 'annclose', 'helpme'].forEach(x => delete ACT_PERM[x]); }catch(_){ }
 
   /* ===== Les cartes ===== */
@@ -13702,6 +13708,8 @@ body.authon #wm{display:none}
   let tab = 'todo';
   const rank = m => { const c = cf(m); return c.s === 'stop' ? 0 : !c.s ? 1 : c.s === 'nr' ? 2 : 3; }, at = m => (m.ddate || m.date) + (m.dtime || '99');
   const lists = () => { const O = orders(); return {todo:O.filter(todo).sort((a, b) => rank(a) - rank(b) || at(a).localeCompare(at(b))), ok:O.filter(m => cf(m).s === 'ok').sort((a, b) => at(a).localeCompare(at(b)))}; };
+  // Avis que le client a accepté de laisser publier, pour ce produit
+  window.__avisOk = pid => avis().filter(x => x.p && x.r >= 4 && String(x.x || '').trim().length > 2 && linesOf(find(x.m)).some(l => l.pid === pid));
   const avis = () => Object.values(LN).filter(x => x && x.r && find(x.m)).sort((a, b) => String(b.t).localeCompare(String(a.t)));
   const X = {web:() => [], webCard:() => ''}; // commandes écrites par les clients, à accepter
   function body(){ const L = lists(), V = avis(), W = X.web(), tabs = [['todo', 'À confirmer', L.todo.length + W.length], ['ok', 'Confirmées', L.ok.length], ['avis', 'Avis', V.length]];
@@ -14016,7 +14024,7 @@ body.authon #wm{display:none}
   /* ===== 4) « Comment faire ? » ===== */
   const PLUS = ["« Plus » est l'onglet en bas de l'écran. Le bouton + est le bouton rond en bas de l'écran.", "Commande rapide : accueil, bouton « Commande rapide ». Produit, quantité, client, numéro, adresse ; le livreur est proposé ; puis « Enregistrer la commande ».", "« Suivant », sur l'accueil : montre les tâches une par une, la plus urgente d'abord.", "À confirmer : sur l'accueil, la liste des commandes à confirmer avec le client. « Lien pour mes publicités » y donne un lien où le client écrit lui-même sa commande.",
     "Ajouter des produits avec une photo : Stock, bouton « Ajouter avec une photo ». L'IA lit le cahier ou la facture, on vérifie, puis « Ajouter à mon stock ».", "Ajouter des produits depuis Excel : Stock, bouton « Importer des produits (Excel) ».", "Lire une capture WhatsApp : Commande rapide, « Coller le message du client », puis « Lire une capture d'écran ».", "Lire un reçu : bouton +, « Dépense », puis « Lire un reçu avec l'IA ».",
-    "Bilan du soir, texte de publicité et questions sur les chiffres : Plus, carte « L'IA de votre boutique ».", "Ranger une adresse : dans la commande, sous l'adresse, « Ranger l'adresse avec l'IA ». Elle dit aussi ce qui manque et prépare la question pour le client.", "Dicter une commande : Commande rapide, « Coller le message du client ou parler », puis « Parler ».", "Ventes qui baissent : Plus, carte « L'IA de votre boutique », « Pourquoi mes ventes changent ? ».", "Quoi racheter avec un budget limité : Stock, « À racheter », « J'ai un budget limité ».", "Bénéfice : l'application le calcule seule avec le prix d'achat, le prix de vente, la commission du livreur et les dépenses. Il faut remplir le prix d'achat dans la fiche du produit.",
+    "Bilan du soir, texte de publicité et questions sur les chiffres : Plus, carte « L'IA de votre boutique ».", "Agent IA de WhatsApp : Plus, « Outils WhatsApp », « Fiche pour mon agent IA ». Elle prépare les vrais produits, prix et le lien de commande à copier dans l'agent.", "Ranger une adresse : dans la commande, sous l'adresse, « Ranger l'adresse avec l'IA ». Elle dit aussi ce qui manque et prépare la question pour le client.", "Dicter une commande : Commande rapide, « Coller le message du client ou parler », puis « Parler ».", "Ventes qui baissent : Plus, carte « L'IA de votre boutique », « Pourquoi mes ventes changent ? ».", "Quoi racheter avec un budget limité : Stock, « À racheter », « J'ai un budget limité ».", "Bénéfice : l'application le calcule seule avec le prix d'achat, le prix de vente, la commission du livreur et les dépenses. Il faut remplir le prix d'achat dans la fiche du produit.",
     "Entrée de stock : bouton +, « Entrée de stock ». Envoyer à un livreur : bouton +, « Envoyer du stock à un livreur ». Retour : bouton +, « Retour de stock ». Versement : bouton +, « Versement d'un livreur ». Vente au comptoir : bouton +, « Vente rapide ».", "Livreur, vendeur ou gérant : Plus, Équipe. La personne reçoit un code à 6 chiffres à taper dans l'application.", "Taux du dollar, logo, couleur, frais de livraison, mot de passe, code de secours : Plus, Réglages.",
     "Clôture de caisse, dépenses, bilan du mois et rapports : Plus, « Argent et rapports ».", "BASILUA Marketing (contacts, groupes, campagnes WhatsApp) : Plus, « BASILUA Marketing ». Réservé au patron et au gérant. Chaque message est confirmé à la main dans WhatsApp, rien ne part tout seul.", "Abonnement : Plus, Réglages. Le prix y est affiché.", "Sans internet, l'application continue et envoie les données au retour du réseau. L'IA, elle, a besoin d'internet."];
   const guide = () => { const {H, FAQ} = window.__aide || {H:{}, FAQ:[]}; return ['NOUVEAUTÉS ET CHEMINS', ...PLUS.map(x => '- ' + x), '', 'ÉCRANS', ...Object.values(H).map(([t, L]) => `${t} : ${L.join(' ')}`), '', 'QUESTIONS ET VIDÉOS', ...FAQ.map(([q, v, , , a]) => `- ${q}${v ? ` [v:${v}]` : ''}${a ? ' ' + a : ''}`)].join('\n').slice(0, 19500); };
@@ -14140,6 +14148,40 @@ body.authon #wm{display:none}
   try{ delete ACT_PERM.iawhy; }catch(_){}
   const rr = render; render = function(){ const out = rr.apply(this, arguments); try{ const H = document.querySelector('#main .iaHub'); if(H && boss() && !H.querySelector('[data-a="iawhy"]')) H.insertAdjacentHTML('beforeend', '<button class="btn sm iaWide" data-a="iawhy">Pourquoi mes ventes changent ?</button>'); }catch(e){ console.error(e); } return out; };
   document.head.insertAdjacentHTML('beforeend', `<style>.iaAb{margin:-4px 0 12px}.iaAd .card{margin-bottom:12px}.iaAt{font-weight:650;margin:4px 0;overflow-wrap:anywhere}.iaRk ul{margin:6px 0 0 18px;padding:0;line-height:1.45}.iaRk li{margin-bottom:3px}.iaOnAir{background:var(--bad,#dc2626)!important;color:#fff!important}.iaWide{grid-column:1/-1}.iaBuG{display:grid;grid-template-columns:1fr auto;gap:8px}.iaBuG input{min-width:0;width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:transparent;color:inherit;font-size:16px}.iaAc .btns .btn{flex:1 1 auto}</style>`);
+})();
+
+/* ---------- Fiche pour l'agent IA officiel de WhatsApp ----------
+   Texte préparé avec les vraies informations de la boutique, à copier par le patron dans son agent. Aucun prix d'achat, aucune commission, aucun client.
+   Rien n'est envoyé à WhatsApp par l'application. */
+(() => {
+  if(typeof CUSTOM === 'undefined' || !window.__cf) return; const boss = () => ONLINE.shop && ['proprietaire', 'gerant'].includes(ONLINE.role);
+  const PAY = [['cash', 'À la livraison, en espèces'], ['mm', 'Mobile Money'], ['before', 'Avant la livraison']];
+  const conf = () => Object.assign({pay:[], delay:'', more:'', off:[]}, S.settings.agent || {});
+  const link = () => S.settings.catalog ? new URL('commande/', location.href.split(/[?#]/)[0]).href + '#n=' + ONLINE.shop.id + '&a=' + encodeURIComponent('Agent WhatsApp') : '';
+  const list = () => S.products.filter(p => !p.hidden && !p.archived && !p.hide && num(p.sell) > 0).sort(byName);
+  const money_ = (v, c) => `${fmt(v)} ${c === 'FC' ? LC() : 'dollars'}`;
+  function infos(c){ const st = S.settings, W = st.site || {}, off = new Set(c.off), L = list().filter(p => !off.has(p.id)), FC = st.feeCity || {}, towns = cities().filter(x => x !== 'Sans ville'), o = [];
+    o.push(`BOUTIQUE : ${st.shop || ONLINE.shop.name}`); if(st.slogan) o.push(st.slogan); if(W.about) o.push(W.about); if(st.addr || W.addr) o.push(`Adresse : ${W.addr || st.addr}`); if(st.wa) o.push(`WhatsApp : ${st.wa}`);
+    o.push('', `PRODUITS ET PRIX (à jour le ${dAbs(today(), 1)})`); L.forEach(p => { const promo = num(p.old) > num(p.sell); o.push(`- ${p.name} : ${money_(num(p.sell), p.cur)}${promo ? ` en promotion, au lieu de ${money_(num(p.old), p.cur)}` : ''}.${p.details ? ' ' + String(p.details).replace(/\s*\n\s*/g, ' ').trim().slice(0, 300) : ''}`); });
+    o.push('', 'LIVRAISON'); if(towns.length) o.push(`Nous livrons à : ${towns.join(', ')}.`); towns.forEach(t => { const v = num(feeFor({liv:(S.livreurs.find(l => (l.city || '') === t) || {}).id})); if(v > 0) o.push(`- ${t} : ${money_(v, st.feeCur)} de frais de livraison.`); }); if(c.delay) o.push(`Délai : ${c.delay}`);
+    if(c.pay.length){ o.push('', 'PAIEMENT'); PAY.filter(([k]) => c.pay.includes(k)).forEach(([, t]) => o.push('- ' + t)); } const faq = Array.isArray(W.faq) ? W.faq.filter(x => x.q && x.a) : []; if(faq.length){ o.push('', 'QUESTIONS FRÉQUENTES'); faq.forEach(x => o.push(`Question : ${x.q}`, `Réponse : ${x.a}`)); } if(c.more) o.push('', 'À SAVOIR', c.more);
+    const u = link(); if(u) o.push('', `LIEN POUR COMMANDER : ${u}`); return o.join('\n'); }
+  const rules = () => { const u = link(); return ['CONSIGNES', '1. Réponds en français simple, avec des phrases courtes et polies. Si le client écrit en lingala ou en swahili, réponds dans sa langue.', '2. Donne seulement les prix écrits dans les informations. N’invente jamais un prix, une réduction, un stock ou un délai.', u ? `3. Dès que le client veut acheter, envoie-lui ce lien pour qu’il écrive sa commande lui-même : ${u}` : '3. Dès que le client veut acheter, demande son nom, son numéro, le produit, la quantité et son adresse complète.', `4. ${u ? 'S’il ne veut pas utiliser le lien, demande' : 'Pour l’adresse, demande'} la ville, la commune, le quartier, l’avenue, le numéro et un repère connu.`, '5. Si le client demande une réduction, dis que le responsable va lui répondre.', '6. Ne promets jamais une guérison ni un résultat garanti. Pour une question de santé, conseille de voir un médecin ou un pharmacien.', '7. Si tu ne connais pas la réponse, si le client est mécontent ou s’il demande un remboursement, dis que le responsable va lui répondre.', '8. Ne dis jamais que la commande est confirmée : c’est la boutique qui confirme.'].join('\n'); };
+  A.iafiche = () => { if(!boss()){ toast('Réservé au patron et au gérant'); return; } const c = conf(), L = list();
+    sheet('Fiche pour mon agent IA', `<p class="note" style="margin-bottom:10px">Copiez ces deux textes dans l'agent IA de votre WhatsApp Business. Il répondra avec vos vrais prix et enverra les clients vers votre lien de commande.</p>
+      ${link() ? '' : '<div class="card iaE">Votre boutique en ligne est fermée : l’agent ne pourra pas donner le lien de commande. Ouvrez-la dans Plus, « Ma boutique en ligne ».</div>'}
+      <form id="agF"><div class="f"><span>Comment le client paie *</span>${PAY.map(([k, t]) => `<label class="agC"><input type="checkbox" name="pay" value="${k}"${c.pay.includes(k) ? ' checked' : ''}> ${t}</label>`).join('')}</div>${field('Délai de livraison', `<input name="delay" maxlength="120" value="${esc(c.delay)}" placeholder="Ex : le jour même à Kinshasa, 24 h à Lubumbashi">`)}${field('Autre chose à savoir (facultatif)', `<textarea name="more" rows="2" maxlength="600" placeholder="Ex : échange possible sous 3 jours">${esc(c.more)}</textarea>`)}
+      <details style="margin-bottom:12px"><summary id="agPs" style="font-weight:650;min-height:40px;cursor:pointer"></summary>${L.map(p => `<label class="agC"><input type="checkbox" name="p" value="${esc(p.id)}"${c.off.includes(p.id) ? '' : ' checked'}> ${esc(p.name)} · ${amt(num(p.sell), p.cur)}</label>`).join('') || '<p class="note">Aucun produit avec un prix.</p>'}</details></form>
+      <div class="sec"><h2>1. Informations</h2></div><div class="card iaA agT" id="ag1"></div><button class="btn primary block" id="agC1" style="margin-top:8px">Copier les informations</button>
+      <div class="sec"><h2>2. Consignes</h2></div><div class="card iaA agT" id="ag2"></div><button class="btn primary block" id="agC2" style="margin-top:8px">Copier les consignes</button>
+      <div class="sec"><h2>Où les coller</h2></div><div class="card"><ol style="margin:0 0 0 18px;padding:0;line-height:1.5"><li>Ouvrez WhatsApp Business sur votre téléphone principal.</li><li>Touchez « Outils », puis « Agent IA » (ou « Votre agent IA »).</li><li>Collez les informations dans ses connaissances, et les consignes dans ses instructions.</li><li>Faites un essai : demandez le prix d'un produit et dites que vous voulez commander.</li></ol><p class="note" style="margin-top:8px">Le nom des boutons change selon la version de WhatsApp. Quand vous changez un prix, recopiez les informations.</p></div>`);
+    const f = $('#agF'), read = () => ({pay:[...f.querySelectorAll('[name=pay]:checked')].map(x => x.value), delay:f.elements.delay.value.trim(), more:f.elements.more.value.trim(), off:[...f.querySelectorAll('[name=p]:not(:checked)')].map(x => x.value)});
+    const paint = () => { const k = read(); $('#ag1').textContent = infos(k); $('#ag2').textContent = rules(); const n = L.length - k.off.length; $('#agPs').textContent = `Produits dans la fiche : ${n} sur ${L.length}`; }; paint(); f.addEventListener('input', paint); f.addEventListener('change', paint); f.onsubmit = e => { e.preventDefault(); e.stopPropagation(); };
+    const keep = () => { const k = read(), was = JSON.stringify(S.settings.agent || null); if(JSON.stringify(k) !== was){ S.settings.agent = k; save(); } return k; };
+    $('#agC1').onclick = () => { const k = keep(); if(!k.pay.length){ toast('Cochez comment le client paie'); f.scrollIntoView({behavior:'smooth', block:'start'}); return; } if(!(L.length - k.off.length)){ toast('Cochez au moins un produit'); return; } copyText(infos(k)); }; $('#agC2').onclick = () => { keep(); copyText(rules()); }; };
+  const w0 = CUSTOM.whatsapp; if(typeof w0 === 'function') CUSTOM.whatsapp = function(){ const h = w0.apply(this, arguments); return boss() ? `<div class="card" style="margin-bottom:12px" id="agCard"><button class="waTool" data-a="iafiche"><span style="flex:1"><b>Fiche pour mon agent IA</b><br><small class="note">Vos vrais produits, prix et lien de commande, à copier dans l’agent de WhatsApp</small></span><span class="note">›</span></button></div>` + h : h; };
+  try{ delete ACT_PERM.iafiche; }catch(_){}
+  document.head.insertAdjacentHTML('beforeend', '<style>.agC{display:flex;align-items:center;gap:10px;min-height:42px;font-weight:500}.agC input{width:22px;height:22px;min-height:0;flex:none}.agT{max-height:300px;overflow:auto;font-size:14px;overflow-wrap:anywhere;user-select:text}</style>');
 })();
 
 /* ---------- Écran posé (iPhone) : en-tête de taille fixe, pas de zoom ni de saut, arrivée en fondu ---------- */

@@ -81,6 +81,8 @@
   let tab = 'todo';
   const rank = m => { const c = cf(m); return c.s === 'stop' ? 0 : !c.s ? 1 : c.s === 'nr' ? 2 : 3; }, at = m => (m.ddate || m.date) + (m.dtime || '99');
   const lists = () => { const O = orders(); return {todo:O.filter(todo).sort((a, b) => rank(a) - rank(b) || at(a).localeCompare(at(b))), ok:O.filter(m => cf(m).s === 'ok').sort((a, b) => at(a).localeCompare(at(b)))}; };
+  // Avis que le client a accepté de laisser publier, pour ce produit
+  window.__avisOk = pid => avis().filter(x => x.p && x.r >= 4 && String(x.x || '').trim().length > 2 && linesOf(find(x.m)).some(l => l.pid === pid));
   const avis = () => Object.values(LN).filter(x => x && x.r && find(x.m)).sort((a, b) => String(b.t).localeCompare(String(a.t)));
   const X = {web:() => [], webCard:() => ''}; // commandes écrites par les clients, à accepter
   function body(){ const L = lists(), V = avis(), W = X.web(), tabs = [['todo', 'À confirmer', L.todo.length + W.length], ['ok', 'Confirmées', L.ok.length], ['avis', 'Avis', V.length]];
