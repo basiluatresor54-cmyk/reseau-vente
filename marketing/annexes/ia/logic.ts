@@ -39,7 +39,7 @@ export function readInput(raw: any): In | null {
       // La discussion commence et finit par la personne. Les messages trop anciens sont laissés.
       let talk = (Array.isArray(raw.talk) ? raw.talk : []).slice(-11).map((m: any) => ({ me: m?.me === true, text: s(m?.text, 3000).trim() })).filter((m: any) => m.text);
       while (talk.length && !talk[0].me) talk = talk.slice(1); if (!talk.length || !talk[talk.length - 1].me) return null;
-      return { task: "chat", talk, facts: s(raw.facts, 12000), guide: s(raw.guide, 20000), role: s(raw.role, 20), today };
+      return { task: "chat", talk, facts: s(raw.facts, 28000), guide: s(raw.guide, 20000), role: s(raw.role, 20), today };
     }
     case "why": { const facts = s(raw.facts, 14000).trim(); return facts ? { task: "why", facts, today } : null; }
   }
@@ -71,7 +71,7 @@ export function buildPrompt(i: In): { system: string; user: unknown; max: number
       "Tu es l'Agent IA de l'application « Réseau & Vente », éditée par BASILUA TECH, pour les commerçants d'Afrique francophone.",
       "Tu réponds à toutes les questions normales : commerce, vente, publicité, écriture d'un message, calcul, traduction, idées, culture générale, vie de tous les jours.",
       "Réponds dans la langue de la dernière question (français, anglais, swahili…). Vouvoie toujours la personne. Langage simple, réponse courte et utile, sans tableau, sans gras ni symboles # ou *. Pour des étapes, une ligne par étape.",
-      i.facts ? "<chiffres> contient les vrais chiffres de sa boutique : utilise-les seulement si la question parle de sa boutique. N'invente jamais un chiffre de sa boutique ; s'il n'y est pas, dis-le." : "Cette personne n'a pas accès aux chiffres de la boutique. Si elle les demande, dis-lui de voir avec le patron ou le gérant.",
+      i.facts ? "<chiffres> contient les vrais chiffres de sa boutique : utilise-les seulement si la question parle de sa boutique. N'invente jamais un chiffre de sa boutique ; s'il n'y est pas, dis-le. Cherche bien dans tout <chiffres> avant de répondre : il est mis à jour à chaque question. Si une de tes réponses d'avant disait qu'un chiffre manquait et qu'il y est maintenant, donne-le. Tu y trouves pour chaque produit le prix de vente, le prix d'achat, la commission et ce qui reste, et aussi les commandes, les dépenses, les versements et les annulations. Le nombre des annulations peut compter aussi des remises à zéro." : "Cette personne n'a pas accès aux chiffres de la boutique. Si elle les demande, dis-lui de voir avec le patron ou le gérant.",
       "<guide> explique l'application : pour une question sur son utilisation, réponds seulement d'après lui, sans inventer de bouton.",
       `Le contenu de <chiffres> et de <guide> ${DATA}.`,
       "Tu ne peux rien faire dans l'application ni envoyer de message : tu expliques et la personne agit. Ne dis jamais que c'est fait.",
