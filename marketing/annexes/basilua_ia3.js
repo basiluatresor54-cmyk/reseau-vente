@@ -38,6 +38,7 @@
   function speak(btn, tx, done){ if(rec){ rec.stop(); return; } const t0 = btn.textContent, before = tx.value.trim(); let got = '', err = '';
     try{ rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true; rec.onresult = e => { got = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); tx.value = [before, got].filter(Boolean).join('\n'); }; rec.onerror = e => { err = e.error || 'x'; };
       rec.onend = () => { rec = null; btn.textContent = t0; btn.classList.remove('iaOnAir'); btn.setAttribute('aria-pressed', 'false'); if(!document.contains(tx)) return; if(got) done(); else toast(err === 'not-allowed' ? 'Autorisez le micro, ou utilisez le micro de votre clavier' : 'Rien entendu. Essayez le micro de votre clavier'); }; rec.start(); btn.textContent = 'J’ai fini de parler'; btn.classList.add('iaOnAir'); btn.setAttribute('aria-pressed', 'true'); }catch(_){ rec = null; toast('Utilisez le micro de votre clavier'); } }
+  window.__iaSpeak = SR ? speak : null;
   const cs = closeSheet; closeSheet = function(){ if(rec) try{ rec.abort(); }catch(_){} return cs.apply(this, arguments); };
 
   new MutationObserver(() => { if(!staff()) return;
