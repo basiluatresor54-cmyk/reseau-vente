@@ -12,7 +12,7 @@
   const cans = () => { if(!boss()) return []; const c = []; if(canDo('produits')){ c.push('sell'); if(full()) c.push('buy', 'comm'); } if(canDo('argent')) c.push('expense'); return c; };
   const WHAT = {sell:'Prix de vente', buy:'Prix d’achat', comm:'Commission livreur'}, val = (v, u) => u === '%' ? fmt(v) + ' %' : amt(v, u), conv = (v, from, to) => from === to ? v : to === 'FC' ? Math.round(v * rate()) : r2_(v / rate());
   // Transforme la demande en « avant → après » avec les vrais chiffres ; null si ce n'est pas possible
-  function plan_(a){ if(!cans().includes(a.do)) return null; const warn = []; if(a.unsure) warn.push('Ce montant n’est pas écrit tel quel dans votre message : vérifiez-le bien.');
+  function plan_(a, i_, all_){ if(!cans().includes(a.do)) return null; const warn = []; if(a.unsure) warn.push('Ce montant n’est pas écrit tel quel dans votre message : vérifiez-le bien.');
     if(a.do === 'expense'){ const cur = a.unit === 'FC' ? 'FC' : '$'; if(!(num(a.amount) > 0)) return null; if(S.moves.some(m => m.type === 'depense' && m.date === a.date && num(m.amount) === num(a.amount) && m.cur === cur)) warn.push('Une dépense du même montant existe déjà ce jour-là.'); return {do:'expense', amount:num(a.amount), cur, cat:DEPCATS.includes(a.cat) ? a.cat : 'Autre', note:a.note || '', date:a.date || today(), warn}; }
     const p = prod(a.id); if(!p || p.hidden || p.archived) return null; if(a.do === 'buy' && isKit(p)) return {no:`${p.name} est un pack : son prix d’achat se calcule avec les produits qu’il contient.`};
     const pct = a.do === 'comm' && p.commMode === 'pct', u0 = a.do === 'comm' ? (pct ? '%' : '$') : (p.cur === 'FC' ? 'FC' : '$'), from = num(a.do === 'comm' ? p.comm : p[a.do]); let u = u0, to;
@@ -22,7 +22,7 @@
     if(a.unit && a.unit !== '%' && a.unit !== u) warn.push(`Converti au taux de la boutique : 1 $ = ${fmt(rate())} ${LC()}.`);
     if(u === u0 && from > 0 && (to > from * 1.5 || to < from * 0.5)) warn.push('Grand changement : vérifiez le nombre de zéros.');
     const sell = toUSD(a.do === 'sell' ? to : num(p.sell), p.cur), cost = a.do === 'buy' ? toUSD(to, p.cur) : unitCostUSD(p), cm = a.do === 'comm' ? (u === '%' ? sell * to / 100 : to) : p.commMode === 'pct' ? sell * num(p.comm) / 100 : num(p.comm);
-    if(full() && cost && sell - cost - cm < 0) warn.push('Attention : vous perdrez de l’argent sur chaque vente avec livreur.');
+    if(full() && cost && !(all_ || []).some(x => x !== a && x.id === a.id) && sell - cost - cm < 0) warn.push('Attention : vous perdrez de l’argent sur chaque vente avec livreur.');
     if(a.do === 'comm' && p.commCity && Object.keys(p.commCity).length) warn.push('Les commissions spéciales par ville ne changent pas.');
     if(a.do === 'sell'){ const d = x => String(x || '').replace(/(\d)[\s\u00a0\u202f.](?=\d{3}(\D|$))/g, '$1'); if(new RegExp('(^|\\D)' + String(from).replace('.', '[.,]') + '\\s*(\\$|fc|usd)', 'i').test(d(p.name) + ' ' + d(p.details))) warn.push('Le nom ou la description de ce produit contient encore l’ancien prix : corrigez-le ensuite.'); }
     return {do:a.do, id:p.id, name:p.name, from, u0, to, u, warn}; }
