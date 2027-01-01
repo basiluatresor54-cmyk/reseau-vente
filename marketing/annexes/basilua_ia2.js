@@ -17,6 +17,7 @@
   const picker = (id, cam, cls, txt) => `<label class="btn ${cls}" style="cursor:pointer">${txt}<input type="file" id="${id}" accept="image/*"${cam ? ' capture="environment"' : ''} class="iaF"></label>`;
   const onPick = (id, fn) => { const i = document.getElementById(id); if(i) i.onchange = async () => { const f = i.files && i.files[0]; i.value = ''; if(!f) return; let d; try{ d = await shrink(f); }catch(_){ toast('Photo illisible. Essayez une autre photo.'); return; } fn(d); }; };
 
+  window.__iaPic = {picker, onPick};
   /* ===== 1) Photo → stock ===== */
   let D = null; // {shop, rows, notes}
   const mine = () => { if(D && D.shop !== ONLINE.shop.id) D = null; return D; }, plain = () => S.products.filter(p => !isKit(p) && !p.archived);
